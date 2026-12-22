@@ -845,8 +845,6 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 
 /* يثقون بنا */
 .st-trusted { padding: 70px 0 20px; text-align: center; }
-.st-eyebrow { display: inline-flex; align-items: center; gap: 12px; color: var(--st-gold); font-weight: 600; font-size: .95rem; font-family: var(--st-display); }
-.st-eyebrow span { width: 26px; height: 1px; background: currentColor; opacity: .5; }
 .st-logos { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-top: 22px; }
 .st-logo-card { background: var(--st-card); border: 1px solid var(--st-line); border-radius: 18px; padding: 22px 16px; min-height: 96px; display: flex; flex-direction: column; justify-content: center; gap: 4px; }
 .st-logo-card b { font-family: var(--st-display); font-size: 1.15rem; font-weight: 600; }
@@ -906,9 +904,8 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .st-split.flip .st-split-text { order: 2; }
 .st-split-text h2 { font-size: clamp(1.8rem, 3.4vw, 2.6rem); line-height: 1.35; margin-top: 12px; font-weight: 700; }
 .st-split-text > p { color: var(--st-soft); margin-top: 14px !important; line-height: 1.85; font-size: 1.06rem; }
-.st-checks { list-style: none; margin: 26px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
-.st-checks li { display: flex; gap: 14px; align-items: flex-start; background: var(--st-card); border: 1px solid var(--st-line); border-radius: 16px; padding: 14px 16px; }
-.st-checks li > span { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--st-brand); color: var(--st-lime); }
+.st-checks { list-style: none; margin: 26px 0 0; padding: 0; }
+.st-checks li { border-top: 1px solid var(--st-line); padding: 14px 0; }
 .st-checks b { display: block; }
 .st-checks small { color: var(--st-soft); font-size: .9rem; }
 
@@ -983,9 +980,6 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .st-copy { width: 100%; text-align: center; color: #9a917b; font-size: .82rem; padding-top: 14px; border-top: 1px solid var(--st-line); }
 
 /* زر واتساب العائم */
-.st-wa { position: fixed; z-index: 50; bottom: 22px; inset-inline-end: 22px; width: 58px; height: 58px; border-radius: 50%; background: #25d366; color: #fff; display: grid; place-items: center; box-shadow: 0 14px 30px rgb(37 211 102 / 38%); transition: transform .2s; }
-.st-wa:hover { transform: scale(1.06); }
-.st-wa svg { width: 28px; height: 28px; }
 
 /* صفحة الحجز */
 .st-book-in { padding: clamp(40px, 7vw, 90px) 0 90px; }
@@ -997,6 +991,9 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .st-form input, .st-form select, .st-form textarea { background: var(--st-card); }
 .st-form textarea { resize: vertical; }
 .st-hp { position: absolute; inset-inline-start: -9999px; width: 1px; height: 1px; opacity: 0; }
+.st-err { color: #a03328; font-weight: 600; font-size: .9rem; }
+.st-form [aria-invalid="true"] { border-color: #a03328; }
+:root[data-theme="dark"] .st-err { color: #f0a296; }
 .st-form-note { color: var(--st-soft); font-size: .85rem; display: flex; gap: 6px; align-items: center; justify-content: center; }
 .st-done { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 28px 0; }
 .st-done > svg { width: 56px; height: 56px; padding: 14px; border-radius: 50%; background: #e1f1e6; color: #2b7a4b; box-sizing: content-box; }
@@ -1043,7 +1040,6 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
   .st-tabs button { padding: 8px 12px; font-size: .88rem; }
   .st-cta-row .st-btn { width: 100%; }
   .st-plan { padding: 28px 20px; }
-  .st-wa { width: 52px; height: 52px; bottom: 16px; inset-inline-end: 16px; }
   .st-nav-cta .st-btn.dark { padding: 8px 14px; }
 }
 

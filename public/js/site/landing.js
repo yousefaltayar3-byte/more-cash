@@ -12,7 +12,7 @@ const WA_HELLO = 'مرحباً، أريد أعرف أكثر عن مور كاش �
 const num = (n) => n.toLocaleString('en-US');
 const still = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const FACTS = [['بلمستين', 'من الصنف للطلب', 'أصناف بصورها، والحجم والإضافات بلمسة.', 1], ['0', 'فروقات بالحساب', 'الدرج والمخزون والتقارير تطابق بعضها.', 1], ['بلا إنترنت', 'البيع ما يوقف', 'تنحفظ على الجهاز وتنرسل وحدها لما يرجع الاتصال.', 1], [`${TRIAL_DAYS} يوم`, 'بكل الميزات', 'وبعدها البيع والإيصالات تبقى مجانية دائماً.', 1]];
+const FACTS = [['بلمستين', 'من الصنف للطلب', 'أصناف بصورها، والحجم والإضافات بلمسة.', 1], ['كل وردية', 'فرق الدرج يبين', 'المتوقع مقابل الموجود، وكل سحب باسم صاحبه.', 1], ['بلا إنترنت', 'البيع ما يوقف', 'تنحفظ على الجهاز وتنرسل وحدها لما يرجع الاتصال.', 1], [`${TRIAL_DAYS} يوم`, 'بكل الميزات', 'وبعدها البيع والإيصالات تبقى مجانية دائماً.', 1]];
 const GROUPS = [['البيع والصالة', ['sale', 'table', 'list', 'bolt', 'cup', 'wifi']], ['المخزون والفلوس', ['box', 'cash', 'chart', 'print', 'layers', 'branch']], ['الفريق والزبائن', ['clock', 'wallet', 'shield', 'star', 'card', 'spark']]];
 const PLUS = ['كل ما في «مور كاش الكامل»', 'رسائل أبو الكوفي: عرضك يوصل إشعار لتلفون الزبون بكوبون، هسه أو بوقت تحدده', 'المستشار الذكي: تسأله بالعراقي عن مبيعاتك وربحك ومخزونك، ويقترح خطة', `حتى ${PLUS_LIMITS.messages} رسالة و${PLUS_LIMITS.advisor} سؤال بالشهر`];
 const plan = (c, n, f, amt, per, list, btn, link) => `<article class="plan ${c}"><h3>${n}</h3><p class="for">${f}</p><p class="amt">${amt}</p><p class="per">${per}</p><ul>${list.map((l) => `<li>${l}</li>`).join('')}</ul><a class="btn ${c ? '' : 'line'}" href="${link}">${btn}</a></article>`;
@@ -36,9 +36,8 @@ export const page = ({ img, demo, href, prices }) => `<header class="nav" id="to
 <main id="main">
 <section class="hero"><div class="wrap">
   <div class="say">
-    <p class="what">نظام كاشير وإدارة للمقاهي والمطاعم في العراق</p>
     <h1><span>تبيع كل يوم،</span> <b>وربحك الصافي</b> <span>يبين كل ليلة.</span></h1>
-    <p class="lead">مو بس مبيعاتك: شكد بقى إلك بعد الكلفة والمصاريف والرواتب. يبيع حتى لو انقطع النت، بالعربي وبالدينار.</p>
+    <p class="lead">نظام كاشير وإدارة للمقاهي والمطاعم في العراق. يبين شكد بقى إلك بعد الكلفة والمصاريف والرواتب، ويبيع حتى لو انقطع النت.</p>
     <form class="namer" id="namer">
       <label for="shop">اكتب اسم مقهاك وشوفه على الكوب</label>
       <div><input id="shop" name="shop" maxlength="18" autocomplete="off" placeholder="مثلاً: قهوة الدواسة"><button type="submit" aria-label="لفّ الكوب"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 3v4.5h-4.5"/></svg></button></div>
@@ -76,10 +75,10 @@ export const page = ({ img, demo, href, prices }) => `<header class="nav" id="to
 </div></section>
 
 <section class="plat" id="platform"><div class="wrap">
-  <div class="top2"><div><h2>كل شي متصل بنظام واحد</h2><p class="sub"><b>${MODULES.length}</b> وحدة تشتغل سوا</p></div>
+  <div class="top2"><div><h2>كل شي متصل بنظام واحد</h2></div>
   <p class="lead">من أول طلب لحد صرف الرواتب. البيع مجاني دائماً، والباقي بالاشتراك. افتح أي وحدة وشوف تفاصيلها.</p></div>
   <div class="cats" id="cats" role="group" aria-label="أقسام المنصة">${GROUPS.map(([t], i) => `<button type="button" aria-pressed="${!i}">${t}</button>`).join('')}</div>
-  <div id="mods">${GROUPS.map(([t, ks], i) => `<div class="mods" aria-label="${t}"${i ? ' hidden' : ''}>${ks.map((k) => { const [ic, n, d, more] = MODULES.find((m) => m[0] === k); return `<details><summary>${icon(ic)}<span><b>${n}</b><small>${d}</small></span><i></i></summary><ul>${more.map((m) => `<li>${m}</li>`).join('')}</ul></details>`; }).join('')}</div>`).join('')}</div>
+  <div id="mods">${GROUPS.map(([t, ks], i) => `<div class="mods" aria-label="${t}"${i ? ' hidden' : ''}>${ks.map((k) => { const [, n, d, more] = MODULES.find((m) => m[0] === k); return `<details><summary><span><b>${n}</b><small>${d}</small></span><i></i></summary><ul>${more.map((m) => `<li>${m}</li>`).join('')}</ul></details>`; }).join('')}</div>`).join('')}</div>
 </div></section>
 
 <section class="screens" id="screens"><div class="wrap">
@@ -107,7 +106,7 @@ export const page = ({ img, demo, href, prices }) => `<header class="nav" id="to
 </div></section>
 
 <section class="faq" id="faq"><div class="wrap">
-  <div class="top2"><div><h2>كل اللي تحتاج تعرفه قبل ما تبدي</h2><p class="sub"><b>${FAQ.length}</b> سؤال بجواب واضح</p></div>
+  <div class="top2"><div><h2>كل اللي تحتاج تعرفه قبل ما تبدي</h2></div>
   <div class="ask"><label for="q">دوّر على سؤالك</label><input id="q" type="search" placeholder="مثلاً: إنترنت، فروع، طابعة"></div></div>
   <div class="qa"><ul id="qs">${FAQ.map(([q]) => `<li><button type="button" aria-expanded="false">${q}</button></li>`).join('')}</ul><div class="ans" id="ans" aria-live="polite"></div></div>
 </div></section>
@@ -162,6 +161,14 @@ export function mountLanding(host, ctx) {
   };
   app.addEventListener('scroll', () => { if (root.host.isConnected) onScroll(); }, { passive: true });
 
+  // ---- زر الواتساب: يختفي والزائر ينزل (كان يغطي الأسعار والمجموع على الهاتف) ويرجع أول ما يصعد أو يوصل آخر الصفحة
+  const waBtn = $('.wa'); let lastTop = app.scrollTop;
+  const phone = matchMedia('(max-width:760px)'); waBtn.classList.toggle('away', phone.matches); // بالهاتف كان فوق بطاقات البطل
+  app.addEventListener('scroll', () => {
+    const t = app.scrollTop, d = t - lastTop; if (!root.host.isConnected || Math.abs(d) < 8) return;
+    lastTop = t; waBtn.classList.toggle('away', t <= 200 ? phone.matches : d > 0 && t + app.clientHeight < app.scrollHeight - 160);
+  }, { passive: true });
+
   // ---- ميلان الأجهزة والكارت ويا الماوس
   const tilt = (el, ry, rx, k) => {
     const host = el.parentElement;
@@ -203,7 +210,7 @@ export function mountLanding(host, ctx) {
   cardEl.onclick = turn; cardEl.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); turn(); } }; tier(2);
   const PERKS = [['نقاط ومستويات', 'الزبون يترقى وحده، وكل مستوى يزيد نقاطه أو ياخذ خصم'], ['بطاقة أختام', 'كل 6 أكواب السابع مجاناً، أو العدد اللي تختاره'], ['كوبونات برمز', 'بحدود وتاريخ انتهاء، ترسلها للغائبين بواتساب'], ['محفظة مدفوعة مسبقاً', 'يشحن نقداً ويدفع منها، والاسترجاع يرجع لها'], ['ملف يعرف ذوقه', 'طلبه المعتاد بلمسة، وحساسيته توصل للتحضير']];
   const dl = (a) => a.map(([t, d]) => `<div><dt>${t}</dt><dd>${d}</dd></div>`).join('');
-  $('#perks').innerHTML = dl(PERKS); $('#why').innerHTML = dl(WHY.map(([, t, d]) => [t, d]));
+  $('#perks').innerHTML = dl(PERKS); $('#why').innerHTML = dl(WHY);
   const auds = $('#auds');
   auds.innerHTML = AUDIENCE.map(([k, t, ps, [head, lines, total, foot]], i) => `<article><button type="button" aria-expanded="false" aria-controls="aud-${i}"><h3>${t}</h3></button><img src="${art(k)}" width="320" height="320" alt="" loading="lazy">
     <div class="aud-x" id="aud-${i}"><ul>${ps.map((p) => `<li>${p}</li>`).join('')}</ul>

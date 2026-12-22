@@ -848,8 +848,6 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 
 /* يثقون بنا */
 .st-trusted { padding: 70px 0 20px; text-align: center; }
-.st-eyebrow { display: inline-flex; align-items: center; gap: 12px; color: var(--st-gold); font-weight: 600; font-size: .95rem; font-family: var(--st-display); }
-.st-eyebrow span { width: 26px; height: 1px; background: currentColor; opacity: .5; }
 .st-logos { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-top: 22px; }
 .st-logo-card { background: var(--st-card); border: 1px solid var(--st-line); border-radius: 18px; padding: 22px 16px; min-height: 96px; display: flex; flex-direction: column; justify-content: center; gap: 4px; }
 .st-logo-card b { font-family: var(--st-display); font-size: 1.15rem; font-weight: 600; }
@@ -909,9 +907,8 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .st-split.flip .st-split-text { order: 2; }
 .st-split-text h2 { font-size: clamp(1.8rem, 3.4vw, 2.6rem); line-height: 1.35; margin-top: 12px; font-weight: 700; }
 .st-split-text > p { color: var(--st-soft); margin-top: 14px !important; line-height: 1.85; font-size: 1.06rem; }
-.st-checks { list-style: none; margin: 26px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
-.st-checks li { display: flex; gap: 14px; align-items: flex-start; background: var(--st-card); border: 1px solid var(--st-line); border-radius: 16px; padding: 14px 16px; }
-.st-checks li > span { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--st-brand); color: var(--st-lime); }
+.st-checks { list-style: none; margin: 26px 0 0; padding: 0; }
+.st-checks li { border-top: 1px solid var(--st-line); padding: 14px 0; }
 .st-checks b { display: block; }
 .st-checks small { color: var(--st-soft); font-size: .9rem; }
 
@@ -986,9 +983,6 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .st-copy { width: 100%; text-align: center; color: #9a917b; font-size: .82rem; padding-top: 14px; border-top: 1px solid var(--st-line); }
 
 /* زر واتساب العائم */
-.st-wa { position: fixed; z-index: 50; bottom: 22px; inset-inline-end: 22px; width: 58px; height: 58px; border-radius: 50%; background: #25d366; color: #fff; display: grid; place-items: center; box-shadow: 0 14px 30px rgb(37 211 102 / 38%); transition: transform .2s; }
-.st-wa:hover { transform: scale(1.06); }
-.st-wa svg { width: 28px; height: 28px; }
 
 /* صفحة الحجز */
 .st-book-in { padding: clamp(40px, 7vw, 90px) 0 90px; }
@@ -1000,6 +994,9 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .st-form input, .st-form select, .st-form textarea { background: var(--st-card); }
 .st-form textarea { resize: vertical; }
 .st-hp { position: absolute; inset-inline-start: -9999px; width: 1px; height: 1px; opacity: 0; }
+.st-err { color: #a03328; font-weight: 600; font-size: .9rem; }
+.st-form [aria-invalid="true"] { border-color: #a03328; }
+:root[data-theme="dark"] .st-err { color: #f0a296; }
 .st-form-note { color: var(--st-soft); font-size: .85rem; display: flex; gap: 6px; align-items: center; justify-content: center; }
 .st-done { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 28px 0; }
 .st-done > svg { width: 56px; height: 56px; padding: 14px; border-radius: 50%; background: #e1f1e6; color: #2b7a4b; box-sizing: content-box; }
@@ -1046,7 +1043,6 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
   .st-tabs button { padding: 8px 12px; font-size: .88rem; }
   .st-cta-row .st-btn { width: 100%; }
   .st-plan { padding: 28px 20px; }
-  .st-wa { width: 52px; height: 52px; bottom: 16px; inset-inline-end: 16px; }
   .st-nav-cta .st-btn.dark { padding: 8px 14px; }
 }
 
@@ -13820,7 +13816,6 @@ main>section{position:relative}
 .hero{overflow:hidden;background:radial-gradient(70% 90% at 22% 55%,#0e3836 0,transparent 70%),var(--night)}
 .hero::after{content:"";position:absolute;width:760px;aspect-ratio:1;inset:-120px auto auto -150px;opacity:.1;pointer-events:none;background:no-repeat center/100% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400' fill='none' stroke='%23b4c83d' stroke-width='1.2'%3E%3Cpath d='M120 80H280V240H160V320H40V280H120Z M160 120H240V200H160Z M108 68H292V252H172V332H28V268H108Z M132 92H268V228H148V308H52V292H132Z M320 280h40v40h-40z'/%3E%3C/svg%3E")}
 .hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.16fr);gap:30px;align-items:center;min-height:min(800px,calc(100vh - 73px));padding-block:34px 44px;position:relative;z-index:1}
-.what{font-size:16px;color:var(--pale);margin-bottom:14px}
 h1{font:500 clamp(25px,2.8vw,37px)/1.45 var(--k)}h1 span{display:block}h1 b{display:block;font-size:1.62em;font-weight:700;line-height:1.35;white-space:nowrap}
 .say .lead{margin:14px 0 22px;max-width:48ch}.namer{max-width:470px;margin-bottom:22px}.namer label{font-size:15px;color:var(--soft)}
 .namer div{display:flex;align-items:center;gap:10px;border-bottom:2px solid #55736d}.namer div:focus-within{border-color:var(--lime)}
@@ -13967,6 +13962,13 @@ h2+.lead{margin-top:12px}.receipt div{min-height:clamp(0px,6.4vh,64px)}
 .pin{top:78px;height:calc(100svh - 78px)}.pin .wrap{width:calc(100% - 20px);grid-template-columns:minmax(0,1fr);gap:8px;padding-block:0 8px}.bill{padding:14px 16px;border-radius:22px}.cupbox{border-radius:22px}.bill h2{font-size:24px}#cost-say{margin:0 0 6px;min-height:3.4em;font-size:15px}.receipt{gap:5px}.receipt div{padding:3px 14px;border-radius:13px;font-size:15.5px}.receipt small{font-size:14px}.receipt .left{padding:6px 18px;font-size:17.5px;margin:2px 0 0}.bill .fine{margin-top:6px}
 .mods{grid-template-columns:minmax(0,1fr);gap:10px}.mods details{padding-inline:18px}.loyal .wrap{width:calc(100% - 16px)}.tiers button{padding-inline:13px}.ans{background:none;border:0;padding:4px 22px;margin:4px 0 8px}.final{margin:0 8px 8px;border-radius:26px;min-height:660px}.plan,.plan:first-child,.plan:last-child,.plan.hot{border:1px solid var(--line);border-radius:24px;padding:26px 22px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* ================================================================ بلا علامات «مسوّي بالذكاء الاصطناعي» (2026-12-22): لا صفوف بطاقات متساوية ولا أيقونات بمربعات ملونة */
+#facts{gap:0;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px 0;box-shadow:0 18px 40px -28px rgb(6 44 48/.5)}.fact{background:none;border:0;border-radius:0;box-shadow:none;padding:4px 26px}.fact+.fact{border-inline-start:1px solid var(--line)}
+.mods{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 clamp(28px,5vw,72px)}.mods details{background:none;border:0;border-top:1px solid #c9d8d5;border-radius:0;padding:0}.mods summary{grid-template-columns:minmax(0,1fr) 18px;padding:18px 0}.mods summary:hover b{color:var(--olive)}
+.why{display:block;margin-top:24px}.why div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:6px clamp(28px,5vw,72px);background:none;border:0;border-top:1px solid #c9d8d5;border-radius:0;padding:20px 0}.why dd{font-size:18px}
+.wa{transition:transform .25s,opacity .25s,visibility .25s}.wa.away:not(:focus-visible){transform:translateY(90px);opacity:0;visibility:hidden}
+@media(max-width:1020px){#facts{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:22px}.fact:nth-child(3){border-inline-start:0}}
+@media(max-width:760px){#facts{grid-template-columns:minmax(0,1fr);row-gap:0;padding:4px 18px}.fact{display:grid;grid-template-columns:7.2em minmax(0,1fr);column-gap:12px;align-items:baseline;padding:14px 0}.fact+.fact{border-inline-start:0;border-top:1px solid var(--line)}.fact div{font-size:20px;grid-row:span 2}.fact h3{margin:0}.mods,.why div{grid-template-columns:minmax(0,1fr)}.mods summary{padding:15px 0}.why dd{font-size:16.5px}}
 `;
 
 return { siteCss };
@@ -14030,12 +14032,11 @@ const PAINS = [
   'الزبون يجي مرة وما يرجع، وما عندك رقمه',
 ];
 
+// بلا «سرعة» و«بلا إنترنت»: مذكورة تحت البطل مباشرة
 const WHY = [
-  ['bolt', 'سرعة بكل طلب', 'مصمم لإيقاع الكوفي شوب: الطلب بلمستين والدفع بلمسة.'],
-  ['shield', 'حسابات مضمونة', 'كل تحديث يمر بفحوصات آلية ومحاكاة أيام عمل كاملة قبل ما يوصلك.'],
-  ['chart', 'أرقام تفهمها', 'صافي ربحك ووين راحت فلوسك، بالدينار وبدون كسور.'],
-  ['wifi', 'يشتغل بلا إنترنت', 'انقطاع الإنترنت ما يوقف البيع، وكل شي يتزامن وحده.'],
-  ['lock', 'بياناتك إلك وحدك', 'كل مقهى معزول تماماً، ولكل موظف رمزه وصلاحياته، والمبالغ للمالك والكاشير فقط.'],
+  ['حسابات مفحوصة', 'كل تحديث يمر بفحوصات آلية ومحاكاة أيام عمل كاملة قبل ما يوصلك.'],
+  ['أرقام تفهمها', 'صافي ربحك ووين راحت فلوسك، بالدينار وبدون كسور.'],
+  ['بياناتك إلك وحدك', 'كل مقهى معزول تماماً، ولكل موظف رمزه وصلاحياته، والمبالغ للمالك والكاشير فقط.'],
 ];
 
 const KINDS = { cafe: 'الكافيهات', restaurant: 'المطاعم', quick: 'الخدمة السريعة' };
@@ -14090,7 +14091,7 @@ const WA_HELLO = 'مرحباً، أريد أعرف أكثر عن مور كاش �
 const num = (n) => n.toLocaleString('en-US');
 const still = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const FACTS = [['بلمستين', 'من الصنف للطلب', 'أصناف بصورها، والحجم والإضافات بلمسة.', 1], ['0', 'فروقات بالحساب', 'الدرج والمخزون والتقارير تطابق بعضها.', 1], ['بلا إنترنت', 'البيع ما يوقف', 'تنحفظ على الجهاز وتنرسل وحدها لما يرجع الاتصال.', 1], [`${TRIAL_DAYS} يوم`, 'بكل الميزات', 'وبعدها البيع والإيصالات تبقى مجانية دائماً.', 1]];
+const FACTS = [['بلمستين', 'من الصنف للطلب', 'أصناف بصورها، والحجم والإضافات بلمسة.', 1], ['كل وردية', 'فرق الدرج يبين', 'المتوقع مقابل الموجود، وكل سحب باسم صاحبه.', 1], ['بلا إنترنت', 'البيع ما يوقف', 'تنحفظ على الجهاز وتنرسل وحدها لما يرجع الاتصال.', 1], [`${TRIAL_DAYS} يوم`, 'بكل الميزات', 'وبعدها البيع والإيصالات تبقى مجانية دائماً.', 1]];
 const GROUPS = [['البيع والصالة', ['sale', 'table', 'list', 'bolt', 'cup', 'wifi']], ['المخزون والفلوس', ['box', 'cash', 'chart', 'print', 'layers', 'branch']], ['الفريق والزبائن', ['clock', 'wallet', 'shield', 'star', 'card', 'spark']]];
 const PLUS = ['كل ما في «مور كاش الكامل»', 'رسائل أبو الكوفي: عرضك يوصل إشعار لتلفون الزبون بكوبون، هسه أو بوقت تحدده', 'المستشار الذكي: تسأله بالعراقي عن مبيعاتك وربحك ومخزونك، ويقترح خطة', `حتى ${PLUS_LIMITS.messages} رسالة و${PLUS_LIMITS.advisor} سؤال بالشهر`];
 const plan = (c, n, f, amt, per, list, btn, link) => `<article class="plan ${c}"><h3>${n}</h3><p class="for">${f}</p><p class="amt">${amt}</p><p class="per">${per}</p><ul>${list.map((l) => `<li>${l}</li>`).join('')}</ul><a class="btn ${c ? '' : 'line'}" href="${link}">${btn}</a></article>`;
@@ -14114,9 +14115,8 @@ const page = ({ img, demo, href, prices }) => `<header class="nav" id="top"><div
 <main id="main">
 <section class="hero"><div class="wrap">
   <div class="say">
-    <p class="what">نظام كاشير وإدارة للمقاهي والمطاعم في العراق</p>
     <h1><span>تبيع كل يوم،</span> <b>وربحك الصافي</b> <span>يبين كل ليلة.</span></h1>
-    <p class="lead">مو بس مبيعاتك: شكد بقى إلك بعد الكلفة والمصاريف والرواتب. يبيع حتى لو انقطع النت، بالعربي وبالدينار.</p>
+    <p class="lead">نظام كاشير وإدارة للمقاهي والمطاعم في العراق. يبين شكد بقى إلك بعد الكلفة والمصاريف والرواتب، ويبيع حتى لو انقطع النت.</p>
     <form class="namer" id="namer">
       <label for="shop">اكتب اسم مقهاك وشوفه على الكوب</label>
       <div><input id="shop" name="shop" maxlength="18" autocomplete="off" placeholder="مثلاً: قهوة الدواسة"><button type="submit" aria-label="لفّ الكوب"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 3v4.5h-4.5"/></svg></button></div>
@@ -14154,10 +14154,10 @@ const page = ({ img, demo, href, prices }) => `<header class="nav" id="top"><div
 </div></section>
 
 <section class="plat" id="platform"><div class="wrap">
-  <div class="top2"><div><h2>كل شي متصل بنظام واحد</h2><p class="sub"><b>${MODULES.length}</b> وحدة تشتغل سوا</p></div>
+  <div class="top2"><div><h2>كل شي متصل بنظام واحد</h2></div>
   <p class="lead">من أول طلب لحد صرف الرواتب. البيع مجاني دائماً، والباقي بالاشتراك. افتح أي وحدة وشوف تفاصيلها.</p></div>
   <div class="cats" id="cats" role="group" aria-label="أقسام المنصة">${GROUPS.map(([t], i) => `<button type="button" aria-pressed="${!i}">${t}</button>`).join('')}</div>
-  <div id="mods">${GROUPS.map(([t, ks], i) => `<div class="mods" aria-label="${t}"${i ? ' hidden' : ''}>${ks.map((k) => { const [ic, n, d, more] = MODULES.find((m) => m[0] === k); return `<details><summary>${icon(ic)}<span><b>${n}</b><small>${d}</small></span><i></i></summary><ul>${more.map((m) => `<li>${m}</li>`).join('')}</ul></details>`; }).join('')}</div>`).join('')}</div>
+  <div id="mods">${GROUPS.map(([t, ks], i) => `<div class="mods" aria-label="${t}"${i ? ' hidden' : ''}>${ks.map((k) => { const [, n, d, more] = MODULES.find((m) => m[0] === k); return `<details><summary><span><b>${n}</b><small>${d}</small></span><i></i></summary><ul>${more.map((m) => `<li>${m}</li>`).join('')}</ul></details>`; }).join('')}</div>`).join('')}</div>
 </div></section>
 
 <section class="screens" id="screens"><div class="wrap">
@@ -14185,7 +14185,7 @@ const page = ({ img, demo, href, prices }) => `<header class="nav" id="top"><div
 </div></section>
 
 <section class="faq" id="faq"><div class="wrap">
-  <div class="top2"><div><h2>كل اللي تحتاج تعرفه قبل ما تبدي</h2><p class="sub"><b>${FAQ.length}</b> سؤال بجواب واضح</p></div>
+  <div class="top2"><div><h2>كل اللي تحتاج تعرفه قبل ما تبدي</h2></div>
   <div class="ask"><label for="q">دوّر على سؤالك</label><input id="q" type="search" placeholder="مثلاً: إنترنت، فروع، طابعة"></div></div>
   <div class="qa"><ul id="qs">${FAQ.map(([q]) => `<li><button type="button" aria-expanded="false">${q}</button></li>`).join('')}</ul><div class="ans" id="ans" aria-live="polite"></div></div>
 </div></section>
@@ -14240,6 +14240,14 @@ function mountLanding(host, ctx) {
   };
   app.addEventListener('scroll', () => { if (root.host.isConnected) onScroll(); }, { passive: true });
 
+  // ---- زر الواتساب: يختفي والزائر ينزل (كان يغطي الأسعار والمجموع على الهاتف) ويرجع أول ما يصعد أو يوصل آخر الصفحة
+  const waBtn = $('.wa'); let lastTop = app.scrollTop;
+  const phone = matchMedia('(max-width:760px)'); waBtn.classList.toggle('away', phone.matches); // بالهاتف كان فوق بطاقات البطل
+  app.addEventListener('scroll', () => {
+    const t = app.scrollTop, d = t - lastTop; if (!root.host.isConnected || Math.abs(d) < 8) return;
+    lastTop = t; waBtn.classList.toggle('away', t <= 200 ? phone.matches : d > 0 && t + app.clientHeight < app.scrollHeight - 160);
+  }, { passive: true });
+
   // ---- ميلان الأجهزة والكارت ويا الماوس
   const tilt = (el, ry, rx, k) => {
     const host = el.parentElement;
@@ -14281,7 +14289,7 @@ function mountLanding(host, ctx) {
   cardEl.onclick = turn; cardEl.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); turn(); } }; tier(2);
   const PERKS = [['نقاط ومستويات', 'الزبون يترقى وحده، وكل مستوى يزيد نقاطه أو ياخذ خصم'], ['بطاقة أختام', 'كل 6 أكواب السابع مجاناً، أو العدد اللي تختاره'], ['كوبونات برمز', 'بحدود وتاريخ انتهاء، ترسلها للغائبين بواتساب'], ['محفظة مدفوعة مسبقاً', 'يشحن نقداً ويدفع منها، والاسترجاع يرجع لها'], ['ملف يعرف ذوقه', 'طلبه المعتاد بلمسة، وحساسيته توصل للتحضير']];
   const dl = (a) => a.map(([t, d]) => `<div><dt>${t}</dt><dd>${d}</dd></div>`).join('');
-  $('#perks').innerHTML = dl(PERKS); $('#why').innerHTML = dl(WHY.map(([, t, d]) => [t, d]));
+  $('#perks').innerHTML = dl(PERKS); $('#why').innerHTML = dl(WHY);
   const auds = $('#auds');
   auds.innerHTML = AUDIENCE.map(([k, t, ps, [head, lines, total, foot]], i) => `<article><button type="button" aria-expanded="false" aria-controls="aud-${i}"><h3>${t}</h3></button><img src="${art(k)}" width="320" height="320" alt="" loading="lazy">
     <div class="aud-x" id="aud-${i}"><ul>${ps.map((p) => `<li>${p}</li>`).join('')}</ul>
@@ -14388,7 +14396,6 @@ const wa = (text) => {
   const n = S().info?.whatsapp ?? globalThis.MORECASH_SUPPORT;
   return n ? `https://wa.me/${n}?text=${encodeURIComponent(text)}` : null;
 };
-const WA_HELLO = 'مرحباً، أريد أعرف أكثر عن مور كاش لمقهاي.';
 
 // ---------------------------------------------------------------- أجزاء مشتركة
 function nav(s) {
@@ -14405,10 +14412,18 @@ function nav(s) {
   </header>`;
 }
 
-const eyebrow = (t) => `<p class="st-eyebrow"><span></span>${t}<span></span></p>`;
-function waFloat() {
-  const link = wa(WA_HELLO);
-  return link ? `<a class="st-wa" href="${link}" target="_blank" rel="noopener" aria-label="تواصل واتساب">${icon('chat')}</a>` : '';
+// خطأ الحقل يطلع تحته (مو رسالة عامة بعيدة عنه)
+const need = (name, label, input) => {
+  const err = S().err?.[name];
+  return `<label class="field"><span>${label}</span>${err ? input.replace('<input', `<input aria-invalid="true" aria-describedby="er-${name}"`) : input}${err ? `<small class="st-err" id="er-${name}" role="alert">${err}</small>` : ''}</label>`;
+};
+const digits = (v = '') => v.replace(/[٠-٩]/g, (c) => c.charCodeAt(0) - 0x0660).replace(/[۰-۹]/g, (c) => c.charCodeAt(0) - 0x06f0).replace(/[^\d]/g, '').replace(/^00/, '');
+function leadErrors(d) {
+  const e = {};
+  if (d.name.trim().length < 2) e.name = 'اكتب اسمك';
+  if (!/^\d{8,15}$/.test(digits(d.phone))) e.phone = d.phone.trim() ? 'الرقم مو كامل. مثال: 07701234567' : 'اكتب رقمك حتى نتواصل وياك';
+  if (d.shop.trim().length < 2) e.shop = 'اكتب اسم محلك';
+  return e;
 }
 
 // ---------------------------------------------------------------- الصفحة الرئيسية
@@ -14460,10 +14475,10 @@ function bookView() {
       ? `<div class="st-done"><h1>احجز عرضك المجاني</h1><p>الحجز يتم من موقع مور كاش.</p><a class="st-btn dark lg" href="${href('book')}">افتح صفحة الحجز</a></div>`
       : `<form class="st-form" data-form="st-lead" data-keep novalidate>
         <div class="grid-2">
-          ${field('اسمك', '<input name="name" id="ld-name" required minlength="2" maxlength="60" autocomplete="name">')}
-          ${field('رقم الهاتف (واتساب)', '<input name="phone" id="ld-phone" required inputmode="tel" dir="ltr" maxlength="20" placeholder="07xxxxxxxxx" autocomplete="tel">')}
+          ${need('name', 'اسمك', '<input name="name" id="ld-name" required minlength="2" maxlength="60" autocomplete="name">')}
+          ${need('phone', 'رقم الهاتف (واتساب)', '<input name="phone" id="ld-phone" required inputmode="tel" dir="ltr" maxlength="20" placeholder="07xxxxxxxxx" autocomplete="tel">')}
         </div>
-        ${field('اسم المقهى أو المطعم', '<input name="shop" id="ld-shop" required minlength="2" maxlength="80" autocomplete="organization">')}
+        ${need('shop', 'اسم المقهى أو المطعم', '<input name="shop" id="ld-shop" required minlength="2" maxlength="80" autocomplete="organization">')}
         <div class="grid-2">
           ${field('نوع المحل', `<select name="type" id="ld-type">${[['cafe', 'كافيه / كوفي شوب'], ['restaurant', 'مطعم'], ['quick', 'خدمة سريعة'], ['bakery', 'مخبز / حلويات'], ['other', 'غير ذلك']].map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select>`)}
           ${field('عدد الفروع', '<select name="branches" id="ld-branches"><option value="1">فرع واحد</option><option value="2">2</option><option value="3">3</option><option value="5">4 – 5</option><option value="10">أكثر من 5</option></select>')}
@@ -14474,18 +14489,18 @@ function bookView() {
         </div>
         ${field('ملاحظة (اختياري)', '<textarea name="note" id="ld-note" rows="3" maxlength="500" placeholder="شنو أكثر شي تحتاجه بمحلك؟"></textarea>')}
         <input type="text" name="website" tabindex="-1" autocomplete="off" class="st-hp" aria-hidden="true">
-        <button class="st-btn dark lg block" type="submit" ${state.busy ? 'disabled' : ''}>أرسل الطلب</button>
+        <button class="st-btn dark lg block" type="submit" ${state.busy ? 'disabled' : ''}>${state.busy ? 'نرسل طلبك…' : 'أرسل الطلب'}</button>
         ${link ? `<a class="st-btn light block" href="${link}" target="_blank" rel="noopener">${icon('chat', 'sm')} أو احجز على واتساب مباشرة</a>` : ''}
         <p class="st-form-note">${icon('lock', 'sm')} نستخدم رقمك فقط للتواصل بخصوص العرض.</p>
       </form>`;
   return `<div class="st st-book">${nav(st)}
     <section class="st-book-in"><div class="st-wrap st-book-grid">
-      <div class="st-book-side">${eyebrow('عرض تجريبي مجاني')}<h1>شوف مور كاش على مقهاك</h1>
-        <p>عبّي بياناتك ونتواصل وياك نحدد موعد. نوريك البرنامج على أصنافك وطريقة شغلك، بدون أي التزام.</p>
-        <ul class="st-checks">${[['عرض على مقهاك', 'بأصنافك وأسعارك، مو عرض عام'], ['مساعدة بالإعداد', 'نضيف قائمتك ونجهز الأجهزة وياك'], ['بدون التزام', 'تقرر بعد ما تشوف بنفسك']].map(([t, d]) => `<li><span>${icon('check', 'sm')}</span><div><b>${t}</b><small>${d}</small></div></li>`).join('')}</ul>
+      <div class="st-book-side"><h1>شوف مور كاش على مقهاك</h1>
+        <p>عبّي بياناتك ونتواصل وياك نحدد موعد. نوريك البرنامج على أصنافك وطريقة شغلك، العرض مجاني وبدون أي التزام.</p>
+        <ul class="st-checks">${[['عرض على مقهاك', 'بأصنافك وأسعارك، مو عرض عام'], ['مساعدة بالإعداد', 'نضيف قائمتك ونجهز الأجهزة وياك'], ['بدون التزام', 'تقرر بعد ما تشوف بنفسك']].map(([t, d]) => `<li><b>${t}</b><small>${d}</small></li>`).join('')}</ul>
       </div>
       <div class="st-book-card">${body}</div>
-    </div></section>${waFloat()}</div>`;
+    </div></section></div>`;
 }
 
 // ---------------------------------------------------------------- التفاعل
@@ -14497,8 +14512,18 @@ on({
     setTimeout(() => landing?.page.go(el.dataset.to), 120);
   },
   'st-menu': () => { S().menu = !S().menu; render(); },
-  'st-lead': (_el, _e, d) => busy(async () => {
+  'st-lead': (_el, _e, d) => {
     const st = S();
+    st.err = leadErrors(d);
+    const first = Object.keys(st.err)[0];
+    if (first) {
+      render();
+      const el = document.getElementById(`ld-${first}`);
+      el?.focus({ preventScroll: true });
+      el?.scrollIntoView({ block: 'center' });
+      return undefined;
+    }
+    return busy(async () => {
     await post('/api/leads', {
       clientId: st.clientId, name: d.name, shop: d.shop, type: d.type, branches: Number(d.branches) || 1,
       phone: d.phone, city: d.city || null, when: d.when || null, note: d.note || null, website: d.website || '',
@@ -14506,7 +14531,8 @@ on({
     st.sent = true;
     st.clientId = null;
     document.getElementById('app')?.scrollTo({ top: 0, behavior: 'smooth' });
-  }),
+    });
+  },
 });
 
 return { siteView, bookView };
