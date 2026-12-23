@@ -51,6 +51,17 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await shot('00-landing-phone');
   if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)) errors.push('landing overflow at 390px');
+  // قائمة التلفون: تنفتح من جوّه، وزر الرجوع يسدها بلا ما يطلع من الصفحة، والقسم ينفتح منها
+  await page.click('#site-host #dock-menu');
+  await page.waitForSelector('dialog.sheet');
+  await shot('00-landing-menu');
+  await page.goBack();
+  await page.waitForSelector('dialog.sheet', { state: 'detached' });
+  if (!(await page.isVisible('#site-host .hero'))) errors.push('back should close the menu, not leave the page');
+  await page.click('#site-host #dock-menu');
+  await page.click('dialog.sheet [data-to="pricing"]');
+  await page.waitForSelector('dialog.sheet', { state: 'detached' });
+  await page.waitForFunction(() => document.querySelector('#site-host > div').shadowRoot.getElementById('dock-now').textContent === 'الأسعار');
   await page.setViewportSize({ width: 1280, height: 800 });
   // احجز عرضك المجاني: الطلب يصل للخادم وتظهر رسالة الشكر
   await page.click('#site-host .hero a[href="#/book"]');
@@ -591,6 +602,24 @@ try {
   await page.goto(`http://127.0.0.1:${PORT}/#/pos`);
   await page.waitForSelector('.low-banner');
   if (!(await page.isVisible('.rail .badge.bad'))) errors.push('low-stock badge missing on admin');
+  // البرنامج على التلفون: لا شي مقصوص، وكل الأقسام توصل لها من «المزيد» و«كل الأقسام»
+  { const was = page.viewportSize(); const at = page.url();
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const sel of ['.topbar', '.rail']) if (await page.locator(sel).evaluate((e) => e.scrollWidth > e.clientWidth + 1)) errors.push(`${sel} overflows at 390px`);
+    await page.click('#rail-more');
+    await page.waitForSelector('dialog.sheet a[href="#/customers"]');
+    await shot('phone-more');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('dialog.sheet', { state: 'detached' });
+    if (page.url() !== at) errors.push('closing the menu changed the page');
+    await page.click('.rail a[href="#/admin"]');
+    await page.click('#admin-pick');
+    await page.waitForSelector('dialog.sheet a[href="#/admin/audit"]');
+    await shot('phone-admin-sections');
+    await page.click('dialog.sheet .sheet-x');
+    await page.waitForSelector('dialog.sheet', { state: 'detached' });
+    await page.goto(at);
+    await page.setViewportSize(was); }
   await page.waitForSelector('.tile:has-text("موكا") img.t-media').catch(() => errors.push('item photo not shown on POS tile'));
   // المخزون لا يصبح سالباً: تشيز كيك بقي منه 2، والثالثة تُرفض برسالة واضحة
   for (let i = 0; i < 3; i++) await page.click('.tile:has-text("تشيز كيك")');

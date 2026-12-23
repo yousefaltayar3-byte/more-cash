@@ -5,7 +5,9 @@ import { DEFAULT_PRICES } from '../../../shared/plans.js';
 import { get, post } from '../api.js';
 import { icon } from '../icons.js';
 import { mark } from '../brand.js';
-import { mountLanding, page } from '../site/landing.js';
+import { SECTIONS } from '../site/data.js';
+import { menuHtml, mountLanding, page } from '../site/landing.js';
+import { openSheet } from '../sheet.js';
 import { busy, field, on, onRendered, render, state } from '../ui.js';
 
 const LIVE_URL = 'https://more-cashpro.vercel.app';
@@ -22,7 +24,7 @@ const PRICE = { ...DEFAULT_PRICES };
 // السعر من إعدادات المزوّد (نفس صفحة الاشتراك)، والقيم الثابتة احتياط قبل التحميل
 const plans = () => ({ ...PRICE, ...(S().info?.plans ?? {}) });
 
-const S = () => state.site ?? (state.site = { info: undefined, menu: false, sent: false, clientId: null });
+const S = () => state.site ?? (state.site = { info: undefined, sent: false, clientId: null });
 
 async function loadSite() {
   const s = S();
@@ -38,17 +40,16 @@ const wa = (text) => {
 };
 
 // ---------------------------------------------------------------- أجزاء مشتركة
-function nav(s) {
-  const links = [['cup', 'حساب الكوب'], ['platform', 'المنصة'], ['screens', 'الشاشات'], ['pricing', 'الأسعار'], ['faq', 'الأسئلة']];
-  return `<header class="st-nav ${s.menu ? 'open' : ''}"><div class="st-wrap st-nav-in">
+function nav() {
+  const links = SECTIONS.filter(([, , top]) => top);
+  return `<header class="st-nav"><div class="st-wrap st-nav-in">
     <a class="st-logo" href="#/" aria-label="مور كاش — الرئيسية">${mark()}<span>مور كاش</span></a>
     <nav class="st-links" aria-label="أقسام الموقع">${links.map(([id, t]) => `<button type="button" data-action="st-go" data-to="${id}">${t}</button>`).join('')}</nav>
     <div class="st-nav-cta">
       <a class="st-btn ghost sm hide-xs" href="${href('login')}">تسجيل الدخول</a>
       <a class="st-btn dark sm" href="${href('signup')}">ابدأ مجاناً</a>
-      <button type="button" class="st-burger" data-action="st-menu" aria-label="القائمة" aria-expanded="${s.menu}">${icon(s.menu ? 'x' : 'list')}</button>
+      <button type="button" class="st-burger" id="st-menu" data-action="st-menu" aria-label="القائمة" aria-haspopup="dialog">${icon('list')}</button>
     </div></div>
-    <div class="st-drawer">${links.map(([id, t]) => `<button type="button" data-action="st-go" data-to="${id}">${t}</button>`).join('')}<a href="${href('login')}">تسجيل الدخول</a></div>
   </header>`;
 }
 
@@ -133,7 +134,7 @@ export function bookView() {
         ${link ? `<a class="st-btn light block" href="${link}" target="_blank" rel="noopener">${icon('chat', 'sm')} أو احجز على واتساب مباشرة</a>` : ''}
         <p class="st-form-note">${icon('lock', 'sm')} نستخدم رقمك فقط للتواصل بخصوص العرض.</p>
       </form>`;
-  return `<div class="st st-book">${nav(st)}
+  return `<div class="st st-book">${nav()}
     <section class="st-book-in"><div class="st-wrap st-book-grid">
       <div class="st-book-side"><h1>شوف مور كاش على مقهاك</h1>
         <p>عبّي بياناتك ونتواصل وياك نحدد موعد. نوريك البرنامج على أصنافك وطريقة شغلك، العرض مجاني وبدون أي التزام.</p>
@@ -144,14 +145,14 @@ export function bookView() {
 }
 
 // ---------------------------------------------------------------- التفاعل
+const goHome = (id) => {
+  location.hash = state.shop ? '#/site' : '#/';
+  setTimeout(() => landing?.page.go(id), 120);
+};
 on({
   // روابط الأقسام بصفحة الحجز: للرئيسية ثم للقسم
-  'st-go': (el) => {
-    S().menu = false;
-    location.hash = state.shop ? '#/site' : '#/';
-    setTimeout(() => landing?.page.go(el.dataset.to), 120);
-  },
-  'st-menu': () => { S().menu = !S().menu; render(); },
+  'st-go': (el) => goHome(el.dataset.to),
+  'st-menu': () => openSheet({ title: 'مور كاش', html: menuHtml(ctx()), pick: (el) => goHome(el.dataset.to) }),
   'st-lead': (_el, _e, d) => {
     const st = S();
     st.err = leadErrors(d);

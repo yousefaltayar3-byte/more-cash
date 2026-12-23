@@ -4,8 +4,9 @@ import { esc } from '../../../shared/format.js';
 import { FREE_LIST, PLUS_LIMITS, TRIAL_DAYS } from '../../../shared/plans.js';
 import { icon } from '../icons.js';
 import { CARD_CSS, cardFaces } from '../card.js';
+import { openSheet, sheetRow } from '../sheet.js';
 import { siteCss } from './css.js';
-import { AUDIENCE, DAY, FAQ, KINDS, MODULES, PAINS, PLAN_FEATURES, WHY } from './data.js';
+import { AUDIENCE, DAY, FAQ, KINDS, MODULES, PAINS, PLAN_FEATURES, SECTIONS, WHY } from './data.js';
 
 const SCENE = () => '/js/site/scene.js';
 const WA_HELLO = 'مرحباً، أريد أعرف أكثر عن مور كاش لمقهاي.';
@@ -24,13 +25,17 @@ function plansHtml({ prices, href }, kind, bill) {
       + plan('', 'مور كاش بلس', 'للي يريد يرجّع زبائنه', num(y ? PRICE.plusYear : PRICE.plusMonth), per, PLUS, 'احجز عرضك المجاني', href('book'));
 }
 
+/** محتوى القائمة على التلفون (الموقع وصفحة الحجز) */
+export const menuHtml = ({ href, wa }, cur = '') => { const l = wa(WA_HELLO); return `<nav class="sheet-list" aria-label="أقسام الموقع">${SECTIONS.map(([id, t]) => sheetRow({ label: t, attrs: `data-to="${id}"`, on: id === cur })).join('')}</nav>
+  <div class="sheet-list two">${sheetRow({ label: 'تسجيل الدخول', ic: 'user', href: href('login') })}${l ? sheetRow({ label: 'واتساب', ic: 'chat', href: l, attrs: 'target="_blank" rel="noopener"' }) : ''}</div>
+  <div class="sheet-cta"><a class="go" href="${href('signup')}">ابدأ مجاناً</a><a href="${href('book')}">احجز عرضك المجاني</a></div>`; };
+
 /** الصفحة كنص HTML (تُرسم أيضاً بلا متصفح في tests/ui.test.mjs) */
 export const page = ({ img, demo, href, prices }) => `<header class="nav" id="top"><div class="wrap">
   <a class="logo" href="#top" aria-label="مور كاش، الرئيسية"><svg viewBox="0 0 400 400" aria-hidden="true"><rect width="400" height="400" rx="112" fill="#b4c83d"/><path fill="#0b4a4a" fill-rule="evenodd" d="M120 80H280V240H160V320H40V280H120Z M160 120H240V200H160Z"/><rect x="320" y="280" width="40" height="40" fill="#fff"/></svg><span>مور كاش</span></a>
-  <nav id="menu" aria-label="أقسام الموقع"><a href="#cup">حساب الكوب</a><a href="#platform">المنصة</a><a href="#screens">الشاشات</a><a href="#pricing">الأسعار</a><a href="#faq">الأسئلة</a><a class="only-menu" href="${href('login')}">تسجيل الدخول</a></nav>
+  <nav id="menu" aria-label="أقسام الموقع">${SECTIONS.filter(([, , bar]) => bar).map(([id, t]) => `<a href="#${id}">${t}</a>`).join('')}</nav>
   <a class="enter" href="${href('login')}">تسجيل الدخول</a>
   <a class="btn" href="${href('signup')}">ابدأ مجاناً</a>
-  <button class="burger" id="burger" type="button" aria-label="القائمة" aria-expanded="false" aria-controls="menu"><i></i><i></i></button>
 </div></header>
 
 <main id="main">
@@ -93,7 +98,7 @@ export const page = ({ img, demo, href, prices }) => `<header class="nav" id="to
   <div><h2>منو گال لازم تختار بين النقاط والخصم والرصيد؟</h2><p class="lead">ويا مور كاش كلها تنجمع بفاتورة وحدة، بس اكتب رقم موبايل الزبون.</p><dl class="perks" id="perks"></dl></div>
 </div></section>
 
-<section class="aud"><div class="wrap"><div class="top2"><div><h2>مصمم لكل أنواع المحلات</h2></div><p class="lead">اختار نوع محلك وشوف شلون يمشي الطلب عندك.</p></div><div class="auds" id="auds"></div>
+<section class="aud" id="shops"><div class="wrap"><div class="top2"><div><h2>مصمم لكل أنواع المحلات</h2></div><p class="lead">اختار نوع محلك وشوف شلون يمشي الطلب عندك.</p></div><div class="auds" id="auds"></div>
   <h2 class="why-h">ليش مور كاش؟</h2><dl class="why" id="why"></dl></div></section>
 
 <section class="quotes" id="quotes" hidden><div class="wrap"><h2>اللي يشتغلون بمور كاش</h2><div></div></div></section>
@@ -118,7 +123,8 @@ export const page = ({ img, demo, href, prices }) => `<header class="nav" id="to
 </main>
 
 <footer class="foot"><div class="wrap"><span class="fname">مور كاش</span><span>كاشير وإدارة للمقاهي والمطاعم</span><a href="${href('login')}">تسجيل الدخول</a><a href="${href('signup')}">إنشاء حساب</a><a href="${href('book')}">احجز عرضك</a><a data-wa="مرحباً، أريد أعرف أكثر عن مور كاش لمقهاي.">واتساب</a><span>© ${new Date().getFullYear()} مور كاش</span></div></footer>
-<a class="wa" data-wa="${WA_HELLO}" aria-label="تواصل واتساب">${icon('chat')}</a>`;
+<a class="wa" data-wa="${WA_HELLO}" aria-label="تواصل واتساب">${icon('chat')}</a>
+<div class="dock" id="dock"><button type="button" id="dock-menu" aria-haspopup="dialog"><i></i><span id="dock-now">القائمة</span></button><a class="btn" href="${href('signup')}">ابدأ مجاناً</a><a class="dock-wa" data-wa="${WA_HELLO}" aria-label="تواصل واتساب">${icon('chat')}</a></div>`;
 
 /** يبني الصفحة داخل host. ctx: {img, art, href, wa, prices, demo?} */
 export function mountLanding(host, ctx) {
@@ -135,10 +141,16 @@ export function mountLanding(host, ctx) {
   };
 
   // ---- القائمة
-  const nav = $('.nav'), burger = $('#burger');
-  const menu = (v) => { nav.classList.toggle('open', v); burger.setAttribute('aria-expanded', v); };
-  burger.onclick = () => menu(!nav.classList.contains('open'));
-  $('#menu').onclick = () => menu(false);
+  // التلفون والآيباد العمودي: شريط بأسفل الشاشة يبين القسم الحالي، ينكمش بالنزول ويرجع بالصعود، وزره يفتح القائمة من جوّه
+  const dock = $('#dock'), small = matchMedia('(max-width:1020px)'), marks = [...SECTIONS, ['start', 'القائمة']].map(([id, t]) => [root.getElementById(id), t, id]);
+  let cur = '';
+  const where = () => {
+    let at = null; for (const m of marks) if (m[0].getBoundingClientRect().top <= innerHeight * 0.45) at = m;
+    if (cur === (at?.[2] ?? '')) return; cur = at?.[2] ?? '';
+    $('#dock-now').textContent = at?.[1] ?? 'القائمة'; $('#dock-menu').setAttribute('aria-label', at && cur !== 'start' ? `القائمة، أنت بقسم ${at[1]}` : 'القائمة');
+    $$('#menu a').forEach((a) => { if (a.hash === `#${cur}`) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
+  };
+  $('#dock-menu').onclick = () => openSheet({ title: 'مور كاش', html: menuHtml(ctx, cur), pick: (b) => go(b.dataset.to) });
 
   // ---- بطاقات المشهد الأول
   const CHIPS = [['pos', 'sale', 'البيع', 'الطلب بلمستين'], ['pager', 'bolt', 'البيجر', 'تلفون الزبون يرن'], ['profit', 'chart', 'الربح الصافي', 'بعد الكلفة والمصاريف'], ['inventory', 'box', 'المخزون', 'ينبهك قبل النفاد']];
@@ -153,20 +165,20 @@ export function mountLanding(host, ctx) {
   const SAY = ['هذا الكوب انباع. الكاشير سجّل السعر، بس شكد منه ربح؟ انزل وشوف.', 'أول شي الكوب نفسه. ينخصم من المخزون مع كل بيعة، وحده.', 'البن محسوب بالغرام من وصفة الصنف، وبسعر شرائك الحقيقي.', 'والحليب بالمليلتر. إذا غلى سعره عليك، كلفة الكوب تتغير وياه.', 'هذا ربح الكوب. وآخر اليوم تنطرح المصاريف والرواتب والنقص، ويطلع ربحك الصافي.'];
   $('#receipt').innerHTML = ROWS.map(([t, q, v], i) => `<div class="${i === 4 ? 'left' : ''}"><span>${t}${q ? ` <small>${q}</small>` : ''}</span><b dir="ltr">${v < 0 ? '−' : ''}${num(Math.abs(v))}</b></div>`).join('');
   const cost = $('.cost'); let stepNow = -1;
-  const costP = () => { const r = cost.getBoundingClientRect(); return Math.min(1, Math.max(0, (72 - r.top) / (r.height - innerHeight + 72))); };
+  const costP = () => { const r = cost.getBoundingClientRect(), bar = small.matches ? 0 : 72; return Math.min(1, Math.max(0, (bar - r.top) / (r.height - innerHeight + bar))); };
   const onScroll = () => {
     const p = costP(), s = p < 0.14 ? 0 : p < 0.36 ? 1 : p < 0.57 ? 2 : p < 0.8 ? 3 : 4;
     if (s === stepNow) return; stepNow = s; $('#cost-say').textContent = SAY[s];
     [...$('#receipt').children].forEach((d, i) => { d.classList.toggle('on', i <= s); d.classList.toggle('now', i === s && i < 4); });
   };
-  app.addEventListener('scroll', () => { if (root.host.isConnected) onScroll(); }, { passive: true });
+  app.addEventListener('scroll', () => { if (root.host.isConnected) { onScroll(); where(); } }, { passive: true });
 
-  // ---- زر الواتساب: يختفي والزائر ينزل (كان يغطي الأسعار والمجموع على الهاتف) ويرجع أول ما يصعد أو يوصل آخر الصفحة
+  // ---- زر الواتساب: يختفي والزائر ينزل ويرجع أول ما يصعد أو يوصل آخر الصفحة. بالتلفون مكانه داخل الشريط السفلي، بنفس الحركة
   const waBtn = $('.wa'); let lastTop = app.scrollTop;
-  const phone = matchMedia('(max-width:760px)'); waBtn.classList.toggle('away', phone.matches); // بالهاتف كان فوق بطاقات البطل
   app.addEventListener('scroll', () => {
     const t = app.scrollTop, d = t - lastTop; if (!root.host.isConnected || Math.abs(d) < 8) return;
-    lastTop = t; waBtn.classList.toggle('away', t <= 200 ? phone.matches : d > 0 && t + app.clientHeight < app.scrollHeight - 160);
+    lastTop = t; const down = t > 200 && d > 0 && t + app.clientHeight < app.scrollHeight - 160;
+    waBtn.classList.toggle('away', down); dock.classList.toggle('full', t > 700 && !down); // فوق: أزرار البطل نفسها ظاهرة
   }, { passive: true });
 
   // ---- ميلان الأجهزة والكارت ويا الماوس
@@ -264,6 +276,6 @@ export function mountLanding(host, ctx) {
     $('#quotes').hidden = !v.length; $('#quotes .wrap > div').innerHTML = v.map((x) => `<figure><blockquote>${esc(x.quote)}</blockquote><figcaption>${esc(x.name)}${x.shop ? `، ${esc(x.shop)}` : ''}</figcaption></figure>`).join('');
     plans(); links();
   };
-  onScroll(); sync(null);
+  onScroll(); where(); sync(null);
   return { sync, go };
 }

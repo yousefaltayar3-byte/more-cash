@@ -810,7 +810,7 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
 .st-logo { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--st-ink); font-family: var(--font-brand); font-weight: 700; font-size: 1.4rem; }
 .st-logo .mark { width: 38px; height: 38px; }
 .st-links { display: flex; gap: 4px; margin-inline: auto; }
-.st-links button, .st-drawer button { background: none; border: 0; padding: 8px 14px; border-radius: 999px; color: var(--st-soft); font: 500 .95rem var(--st-display); cursor: pointer; }
+.st-links button { background: none; border: 0; padding: 8px 14px; border-radius: 999px; color: var(--st-soft); font: 500 .95rem var(--st-display); cursor: pointer; }
 .st-links button:hover { color: var(--st-ink); background: rgb(18 48 45 / 5%); }
 .st-nav-cta { display: flex; align-items: center; gap: 8px; }
 .st-burger { display: none; background: #fff; border: 1px solid var(--st-line); width: 42px; height: 42px; border-radius: 12px; align-items: center; justify-content: center; color: var(--st-ink); }
@@ -1011,8 +1011,6 @@ button.ft:disabled { cursor: not-allowed; opacity: .75; }
   .st-links { display: none; }
   .st-burger { display: inline-flex; }
   .st-nav-cta { margin-inline-start: auto; }
-  .st-nav.open .st-drawer { display: flex; flex-direction: column; padding: 8px 20px 18px; gap: 2px; border-top: 1px solid var(--st-line); }
-  .st-drawer a, .st-drawer button { text-align: start; padding: 12px 8px; color: var(--st-ink); font: 600 1rem var(--font-body); text-decoration: none; }
   .st-mods { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .st-why { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .st-aud { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -2181,3 +2179,72 @@ h1 { color: var(--heading); }
 .qg-wl-card .shop-logo, .qg-wl-card svg { width: 44px; height: 44px; border-radius: 12px; object-fit: contain; }
 .qg-wl-card b { font-size: 1.2rem; }
 .qg-wl-card span { color: #c5d83a; }
+
+/* ================================================================ قوائم التلفون (طلب المالك 2026-12-23، js/sheet.js)
+   القائمة تنفتح من أسفل الشاشة (بترولية بالوضعين مثل شريط التنقل)، وشريط البرنامج 4 أقسام + «المزيد». */
+.sheet { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; overflow: hidden; touch-action: none; }
+.sheet:not([open]) { display: none; }
+.sheet::backdrop { background: var(--scrim); }
+.sheet-in { position: absolute; inset: auto 0 0; margin-inline: auto; max-width: 560px; max-height: 88%; display: flex; flex-direction: column; background: #062c30; color: #fff; border-radius: 28px 28px 0 0; font-family: var(--font-body); transition: transform .2s ease; animation: sheet-up .24s cubic-bezier(.25, .8, .25, 1); }
+@keyframes sheet-up { from { transform: translateY(100%); } }
+.sheet.out .sheet-in { transform: translateY(100%); }
+.sheet-head { flex: none; position: relative; display: flex; align-items: center; justify-content: space-between; padding: 18px 20px 8px; padding-inline-end: 14px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.sheet-head::before { content: ""; position: absolute; top: 8px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: rgb(255 255 255 / 28%); }
+.sheet-head b { font-family: var(--font-display); font-size: 1.08rem; }
+.sheet-x { width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgb(255 255 255 / 9%); color: #fff; }
+.sheet-body { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 0 14px calc(16px + env(safe-area-inset-bottom, 0px)); }
+.sheet a, .sheet button { cursor: pointer; }
+.sheet :focus-visible { outline: 3px solid var(--gold); outline-offset: -3px; }
+.sheet-list { display: grid; }
+.sheet-list + .sheet-list { border-top: 1px solid rgb(255 255 255 / 14%); margin-top: 6px; padding-top: 6px; }
+.sheet-list.two { grid-auto-flow: column; grid-auto-columns: 1fr; }
+.sheet-list > *, .sheet-group a { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 10px; border: 0; border-radius: 14px; background: none; color: #e4efec; font: 500 1.02rem var(--font-body); text-align: start; text-decoration: none; }
+.sheet-list > *:active, .sheet-group a:active { background: rgb(255 255 255 / 8%); }
+.sheet-list [aria-current], .sheet-group [aria-current] { background: rgb(255 255 255 / 10%); color: #d5e36c; font-weight: 700; }
+.sheet svg.i { flex: none; width: 21px; height: 21px; }
+.sheet small { margin-inline-start: auto; color: #f3c98a; font-size: .8rem; white-space: nowrap; }
+.sheet .plan-tag { margin-inline-start: auto; }
+.sheet-cta { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.sheet-cta a { display: grid; place-items: center; min-height: 52px; padding: 4px 10px; border-radius: 999px; border: 1px solid rgb(255 255 255 / 30%); color: #fff; font-weight: 600; text-align: center; text-decoration: none; }
+.sheet-cta .go { background: #b4c83d; border-color: #b4c83d; color: #062c30; }
+.sheet-group { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 4px; padding: 4px 0; }
+.sheet-group + .sheet-group { border-top: 1px solid rgb(255 255 255 / 12%); }
+.sheet-group h3 { display: flex; align-items: center; gap: 7px; min-height: 46px; margin: 0; align-self: start; font: 500 .86rem var(--font-body); color: #b9cfca; }
+.sheet-group h3 svg.i { width: 17px; height: 17px; }
+.sheet-group div { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+.sheet-group a { min-height: 46px; font-size: .95rem; line-height: 1.3; gap: 6px; }
+
+.rail-more, .admin-pick { display: none; }
+@media (min-width: 601px) and (max-width: 960px) { .admin-nav { flex-wrap: wrap; } }
+@media (max-width: 600px) {
+  .rail > a.in-more { display: none; }
+  .rail { overflow: visible; gap: 4px; }
+  .rail > a:not(.rail-brand), .rail-more { flex: 1 1 0; min-width: 0; min-height: 52px; font-size: .75rem; }
+  .rail-more { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 9px 2px; border: 0; border-radius: 16px; background: none; color: #d5e4e0; font-family: inherit; font-weight: 600; }
+  .rail-more svg.i { width: 22px; height: 22px; }
+  .rail-more.on { background: var(--olive-grad); color: #fff; }
+  /* الحضور والوضع الليلي صاروا بـ«المزيد»: الشريط العلوي كان أعرض من الشاشة وزر القفل مقصوص */
+  .topbar .tb-btn[data-action="kiosk-open"], .topbar .tb-btn[data-action="theme-toggle"] { display: none; }
+  .tb-shop { max-width: 40vw; }
+  .tb-btn { min-width: 44px; min-height: 44px; justify-content: center; }
+  .admin-nav { display: none; }
+  .admin-pick { display: flex; align-items: center; gap: 10px; margin: 12px 16px 0; min-height: 52px; padding: 0 18px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: var(--ink); font: 500 1rem var(--font-body); }
+  .admin-pick span:not(.count) { margin-inline-start: auto; color: var(--muted); font-size: .88rem; }
+  .admin > .page { padding-top: 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .sheet-in { animation: none !important; transition: none !important; } }
+
+/* ================================================================ الآيباد باللمس (أولوية المالك 2026-12-23: الآيباد بالعرض سلس وسهل): كل زر متكرر بحجم الإصبع (44px) */
+@media (pointer: coarse) and (min-width: 601px) {
+  .tb-btn, .btn.sm, .seg button, .customer-chip, .ticket select, .cats > *, .admin-nav a { min-height: 44px; }
+  .tb-btn { min-width: 44px; justify-content: center; }
+  .low-banner .icon-btn { width: 44px; height: 44px; }
+  .l-step button { width: 44px; height: 44px; }
+  .lines.dense .l-step button { width: 40px; height: 40px; }
+  /* تنبيه المخزون بسطر واحد: كان ياخذ ثلاث أسطر من مكان الأصناف */
+  .low-banner { padding-block: 4px; }
+  .low-banner .low-text { flex-wrap: nowrap; }
+  .low-banner .low-text > b { flex: none; }
+  .low-banner .low-list { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .low-banner .low-list > span + span::before { content: "·"; margin-inline: 6px; }
+}

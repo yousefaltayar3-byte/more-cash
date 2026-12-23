@@ -18,6 +18,7 @@ import { floorLegend, floorMap, floorTables, hasFloor } from '../floor.js';
 import { discardFailed, failedSales, pendingSales, queueSale, rememberBootstrap, retryFailed, savedBootstrap } from '../offline.js';
 
 // ---------------------------------------------------------------- البيانات
+let loadedAt = 0; // فتح شاشة البيع مباشرة بعد الدخول لا يعيد نفس الطلب
 export async function loadBootstrap() {
   let b;
   try {
@@ -31,6 +32,7 @@ export async function loadBootstrap() {
     state.online = false;
     b = saved;
   }
+  loadedAt = Date.now();
   state.settings = b.settings;
   state.catalog = b.catalog;
   state.shift = b.shift;
@@ -1011,7 +1013,7 @@ async function refreshAvailability() {
 
 export async function enter() {
   if (!state.catalog) await loadBootstrap();
-  else {
+  else if (Date.now() - loadedAt > 2000) {
     const b = await get('/api/pos/bootstrap');
     Object.assign(state, { settings: b.settings, catalog: b.catalog, shift: b.shift, ticketsCount: b.ticketsCount });
   }

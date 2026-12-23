@@ -17,8 +17,9 @@ import { FLOOR_H, FLOOR_W, floorMap, installFloorEditor } from '../floor.js';
 import { hrPage, loadHr } from './hr.js';
 import { advisorPage, loadAdvisor } from './advisor.js';
 import { loadMessages, messagesPage } from './messages.js';
-import { busy, can, fail, field, modalFrame, on, openModal, render, state, toast } from '../ui.js';
+import { busy, can, fail, field, modalFrame, on, onRendered, openModal, render, state, toast } from '../ui.js';
 import { openMenuImport } from './menu-import.js';
+import { openSheet, sheetRow } from '../sheet.js';
 import { hidden, hideBtn, isBasic, lockTag, lockedView, locked } from '../plan.js';
 
 const COLORS = { olive: 'أخضر', petrol: 'أخضر داكن', sage: 'مريمية', teal: 'نعناعي', sand: 'ذهبي', clay: 'طيني', mocha: 'موكا', slate: 'رمادي' };
@@ -77,12 +78,30 @@ export const routes = {
         const lockAll = subs.filter(allowed).every((k) => locked(SECTION_FEATURE[k]));
         return `<a href="#/admin/${groupFirst(subs)}" class="${group?.[0] === g ? 'on' : ''}" ${group?.[0] === g ? 'aria-current="page"' : ''}>${icon(ic, 'sm')} ${label}${lowBadge(g)}${lockAll ? lockTag(SECTION_FEATURE[subs.find(allowed)]) : ''}</a>`;
       }).join('')}</nav>`;
+    // التلفون: زر باسم المجموعة يفتح كل أقسام الإدارة (الشريط الأفقي كان يخفي 3 مجاميع)
+    const pick = `<button type="button" class="admin-pick" id="admin-pick" data-action="admin-sections" aria-haspopup="dialog">${icon(group?.[2] ?? 'list', 'sm')}<b>${group?.[1] ?? 'الإدارة'}</b><span>كل الأقسام</span>${lowBadge('stock')}${icon('list', 'sm')}</button>`;
     const tabs = group ? group[3].filter(allowed) : [];
     const tabBar = tabs.length > 1 ? `<nav class="admin-tabs" aria-label="${esc(group[1])}">${tabs.map((k) => `<a href="#/admin/${k}" class="${sub === k ? 'on' : ''}" ${sub === k ? 'aria-current="page"' : ''}>${SECTION[k][1]}${lowBadge(k)}${lockTag(SECTION_FEATURE[k])}</a>`).join('')}</nav>` : '';
     const body = locked(SECTION_FEATURE[sub]) ? lockedView(SECTION_FEATURE[sub], { inline: true }) : (PAGES[sub] ?? (() => ''))(s, A());
-    return `<div class="admin">${nav}<div class="page">${tabBar}${body}</div></div>`;
+    return `<div class="admin">${nav}${pick}<div class="page">${tabBar}${body}</div></div>`;
   },
 };
+
+on({
+  'admin-sections': () => {
+    const cur = state.params.sub || firstSection();
+    openSheet({
+      title: 'أقسام الإدارة',
+      html: GROUPS.map(([, label, ic, subs]) => [label, ic, subs.filter(allowed)]).filter(([, , subs]) => subs.length)
+        .map(([label, ic, subs]) => `<section class="sheet-group"><h3>${icon(ic, 'sm')}${label}</h3><div>${subs.map((k) => sheetRow({ label: SECTION[k][1], href: `#/admin/${k}`, on: k === cur, extra: `${k === 'inventory' && A().lowCount && !isBasic() ? `<small>${A().lowCount} قليلة</small>` : ''}${lockTag(SECTION_FEATURE[k])}` })).join('')}</div></section>`).join(''),
+    });
+  },
+});
+// تبويبات المجموعة تتمرر على التلفون: المفتوح يبقى ظاهراً
+onRendered(() => {
+  const t = document.querySelector('.admin-tabs a.on');
+  if (t && t.parentElement.scrollWidth > t.parentElement.clientWidth) t.parentElement.scrollLeft += t.getBoundingClientRect().left + t.offsetWidth / 2 - (t.parentElement.getBoundingClientRect().left + t.parentElement.clientWidth / 2);
+});
 
 // ---------------------------------------------------------------- الرسوم البيانية التفاعلية (SVG بمقياس واحد ومحور واحد)
 // أيام الأسبوع بترتيب العراق (السبت أولاً)

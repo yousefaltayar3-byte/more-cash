@@ -48,7 +48,7 @@ export const routes = {
         ? `<button class="kd-go" data-action="kds-advance" data-id="${o.id}" data-from="ready" data-to="served">تم التسليم</button>`
         : `<button class="kd-go" data-action="kds-advance" data-id="${o.id}" data-from="${o.prep.status}" data-to="ready">جاهز</button>`;
       return `<article class="kd-card ${tone}">
-        <header><b>رقم #${o.number}</b><span class="kd-time">${icon('clock', 'sm')} ${time(o.createdAt, tz)}${o.done ? '' : ` · ${o.mins} د`}</span></header>
+        <header><b aria-label="رقم ${o.number}">#${o.number}</b><span class="kd-time">${icon('clock', 'sm')} ${time(o.createdAt, tz)}${o.done ? '' : ` · ${o.mins} د`}</span></header>
         <div class="kd-sub"><span>${icon(where[0], 'sm')} ${esc(where[1])}</span>${o.qr ? '<span class="kd-flag qr">QR</span>' : ''}${o.urgent ? `<span class="kd-flag">${icon('bolt', 'sm')} عاجل</span>` : ''}<span class="kd-state">${state}</span></div>
         ${o.customerName ? `<div class="kd-who">${icon('user', 'sm')} ${esc(o.customerName)}</div>` : ''}
         ${o.customerPrefs ? `<div class="kd-prefs">${icon('alert', 'sm')} ${esc(o.customerPrefs)}</div>` : ''}

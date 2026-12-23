@@ -2,7 +2,7 @@
 import { esc, time } from '../../shared/format.js';
 import { get, post } from './api.js';
 import { icon } from './icons.js';
-import { bindEvents, busy, can, errorText, fail, initials, on, render, set, setViews, state, toast } from './ui.js';
+import { bindEvents, busy, can, errorText, fail, initials, on, render, runAction, set, setViews, state, toast } from './ui.js';
 import * as pos from './views/pos.js';
 import * as receipts from './views/receipts.js';
 import * as ops from './views/ops.js';
@@ -22,6 +22,7 @@ import { shopLogo } from './brand.js';
 import * as menuImport from './views/menu-import.js';
 import { lockTag, lockedView, locked } from './plan.js';
 import { mark } from './brand.js';
+import { openSheet, sheetRow } from './sheet.js';
 import { flushSales, initOffline, rememberSession, savedSession } from './offline.js';
 
 const modules = [pos, receipts, ops, admin, account, platform, cancel, hr, kiosk, subscription, menuImport];
@@ -40,6 +41,11 @@ const NAV = [
 const allowedNav = (p) => !p || can(p);
 // «سجلي» يظهر فقط إن فتحه المسؤول للموظف (الخادم يرجع locked بدونه)
 const meHidden = (r) => r === 'me' && state.me?.locked === true;
+
+// التلفون: 4 أقسام ثابتة بالشريط، والباقي بقائمة «المزيد» (كانت 7 بشريط يتمرر و«سجلي» برّا الشاشة)
+const BAR_ORDER = ['pos', 'kds', 'receipts', 'admin', 'shift', 'customers', 'me'];
+const myNav = () => NAV.filter(([r]) => !meHidden(r)).filter(([r, , , p]) => allowedNav(p) || (r === 'admin' && (can('admin.catalog') || can('hr.manage'))));
+const barRoutes = () => BAR_ORDER.filter((r) => myNav().some(([x]) => x === r)).slice(0, 4);
 
 function defaultRoute() {
   return NAV.find(([r, , , p]) => r !== 'me' && can(p))?.[0] ?? 'kds';
@@ -131,18 +137,36 @@ function topbarView(s) {
 }
 
 function railView(s) {
-  const links = NAV.filter(([r, , , p]) => !meHidden(r)).filter(([r, , , p]) => allowedNav(p) || (r === 'admin' && (can('admin.catalog') || can('hr.manage')))).map(([r, label, ic, , feat]) => {
+  const bar = barRoutes();
+  const inMore = !bar.includes(s.route);
+  const links = myNav().map(([r, label, ic, , feat]) => {
     const low = s.catalog?.lowStock?.length ?? 0;
     const badge = r === 'pos' && s.ticketsCount ? `<span class="badge">${s.ticketsCount}</span>`
       : r === 'admin' && low && can('admin.inventory') ? `<span class="badge bad" title="مواد تحت حد التنبيه">${low}</span>`
       : r === 'admin' && s.me?.pendingLeaves ? `<span class="badge" title="طلبات إجازة بانتظار الموافقة">${s.me.pendingLeaves}</span>`
       : r === 'me' && s.me?.clockedIn?.forgot ? '<span class="badge bad" title="نسيت تسجيل الانصراف">!</span>' : '';
-    return `<a href="#/${r}" class="${s.route === r ? 'on' : ''}" ${s.route === r ? 'aria-current="page"' : ''}>${icon(ic)}<span>${label}</span>${badge}${lockTag(feat)}</a>`;
+    return `<a href="#/${r}" class="${s.route === r ? 'on' : ''}${bar.includes(r) ? '' : ' in-more'}" ${s.route === r ? 'aria-current="page"' : ''}>${icon(ic)}<span>${label}</span>${badge}${lockTag(feat)}</a>`;
   }).join('');
   return `<nav class="rail" aria-label="التنقل الرئيسي">
     <a class="rail-brand" href="#/${defaultRoute()}" aria-label="مور كاش">${mark()}<span><b>مور كاش</b><small>More Cash</small></span></a>
     ${links}
+    <button type="button" class="rail-more ${inMore ? 'on' : ''}" id="rail-more" data-action="nav-more" aria-haspopup="dialog">${icon('list')}<span>المزيد</span>${s.me?.clockedIn?.forgot ? '<span class="badge bad" title="نسيت تسجيل الانصراف">!</span>' : ''}</button>
   </nav>`;
+}
+
+/** «المزيد» على التلفون: بقية الأقسام، وأزرار الشريط العلوي اللي ما تسعها الشاشة */
+function openMore() {
+  const s = state; const bar = barRoutes();
+  const rest = myNav().filter(([r]) => !bar.includes(r));
+  const hasClock = hr.clockButton(s) !== '';
+  openSheet({
+    title: `${s.employee.name} · ${ROLE_NAMES[s.employee.role] ?? ''}`,
+    html: `${rest.length ? `<nav class="sheet-list" aria-label="بقية الأقسام">${rest.map(([r, label, ic, , feat]) => sheetRow({ label, ic, href: `#/${r}`, on: s.route === r, extra: `${r === 'me' && s.me?.clockedIn?.forgot ? '<small>نسيت تسجيل الانصراف</small>' : ''}${lockTag(feat)}` })).join('')}</nav>` : ''}
+      <div class="sheet-list">${hasClock ? sheetRow({ label: 'الحضور والانصراف', ic: 'check', attrs: 'data-action="kiosk-open"' }) : ''}
+        ${sheetRow({ label: isDark() ? 'الوضع النهاري' : 'الوضع الليلي', ic: isDark() ? 'sun' : 'moon', attrs: 'data-action="theme-toggle"' })}
+        ${sheetRow({ label: 'قفل الشاشة', ic: 'lock', attrs: 'data-action="lock"' })}</div>`,
+    pick: (el) => runAction(el.dataset.action, el).catch(fail),
+  });
 }
 
 // الساعة في الشريط العلوي تتحدث دون إعادة رسم الشاشة
@@ -171,8 +195,11 @@ async function loadSession(employee) {
   state.employee = employee;
   state.view = {};
   if (state.online !== false) rememberSession(state.shop, employee);
-  if (can('pos.sell') || can('kds.use')) await pos.loadBootstrap().catch(fail);
-  if (state.online !== false) await hr.loadMe();
+  // سوا مو وحدة ورا وحدة: فتح البرنامج ينتظر أبطأ طلب بس
+  await Promise.all([
+    can('pos.sell') || can('kds.use') ? pos.loadBootstrap().catch(fail) : null,
+    state.online !== false ? hr.loadMe() : null,
+  ]);
   await navigate();
   flushSales();
 }
@@ -206,6 +233,7 @@ on({
     render();
   },
   fullscreen: () => toggleFullscreen(),
+  'nav-more': () => openMore(),
   'close-modal': () => set({ modal: null }),
   reload: () => location.reload(),
   'modal-back': () => set({ modal: null }),
