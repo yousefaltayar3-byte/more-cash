@@ -48,7 +48,7 @@ export function artCut(item) {
   const key = item?.emoji ? null : artKey(item?.name);
   if (!key) return null;
   const embedded = globalThis.MORECASH_ITEM_CUT;
-  return embedded ? (embedded[key] ? blobUrl(`cut:${key}`, 1, embedded[key]) : null) : `img/cut/${key}.webp`;
+  return embedded ? (embedded[key] ? blobUrl(`cut:${key}`, 1, embedded[key]) : null) : `img/cut/${key}.webp?v=2`; // غيّر الرقم مع أي قص جديد: الصور تنحفظ بالمتصفح يوم كامل
 }
 
 /** الصورة الافتراضية للصنف إن لم تكن له صورة ولا إيموجي مختار */
