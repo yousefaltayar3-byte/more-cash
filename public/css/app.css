@@ -2310,4 +2310,4 @@ h1 { color: var(--heading); }
 .tb-row { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 18px; } .tb-who { flex: 1; min-width: 0; display: grid; } .tb-who small { color: var(--muted); overflow-wrap: anywhere; }
 @media (max-width: 600px) { .tb-row { flex-wrap: wrap; } .tb-who { flex-basis: 60%; } .tb-row .btn { flex: 1; } }
 .lc-wait { display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; }
-.ft-n { position: absolute; top: -8px; inset-inline-start: -8px; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 999px; display: grid; place-items: center; background: var(--petrol-800, #053233); color: #fff; font: 700 .8rem/1 var(--font-body); font-style: normal; }
+.ft:has(.ft-n) { overflow: visible; } .ft-n { position: absolute; top: -7px; inset-inline-start: -9px; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 999px; display: grid; place-items: center; background: #053233; color: #fff; font: 700 .8rem/1 var(--font-body); z-index: 1; }
