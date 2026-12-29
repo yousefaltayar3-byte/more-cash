@@ -4,6 +4,7 @@
 // فإذا دفع الزبون لاحقاً لا يتكرر على شاشة التحضير.
 import { unitPrice } from '../../shared/calc.js';
 import { latinDigits as latin } from '../../shared/menu-import.js';
+import { loyaltyOf } from '../../shared/loyalty.js';
 import { themeOf } from '../../shared/menu-theme.js';
 import { AppError, audit, bad, conflict, getSettings, id as checkId, int, isDup, nextSeq, notFound, out, requirePerm, str } from './core.js';
 
@@ -60,7 +61,7 @@ export function createQr(ctx) {
     const usedMods = new Set(cat.items.flatMap((i) => i.modifierIds ?? []));
     return {
       theme: { ...themeOf(settings.menuTheme), cover: await ctx.guest().cover(themeOf(settings.menuTheme)) },
-      shop: { name: settings.name, logo: settings.logo?.src ?? null }, table: { name: table.name, takeaway: !!table.takeaway },
+      shop: { welcomePoints: loyaltyOf(settings).enabled ? loyaltyOf(settings).welcomePoints : 0, name: settings.name, logo: settings.logo?.src ?? null }, table: { name: table.name, takeaway: !!table.takeaway },
       // الولاء فعّال: صفحة الزبون تشرح أن رقمه يجمع له نقاطاً
       loyalty: ctx.plan !== 'basic' && !!settings.loyalty?.enabled,
       categories: cat.categories.map((c) => ({ id: c.id, name: c.name, color: c.color })),

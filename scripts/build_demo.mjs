@@ -67,7 +67,7 @@ const art = Object.fromEntries(readdirSync(ART_DIR).filter((f) => f.endsWith('.w
 const cut = Object.fromEntries(Object.keys(art).map((k) => [k, `data:image/webp;base64,${readFileSync(join(ROOT, 'public', 'img', 'cut', `${k}.webp`)).toString('base64')}`]));
 const jsAll = `globalThis.MORECASH_ITEM_ART = ${JSON.stringify(art)};\nglobalThis.MORECASH_ITEM_CUT = ${JSON.stringify(cut)};\n${js}`;
 const css = readFileSync(join(ROOT, 'public', 'css', 'app.css'), 'utf8');
-const fonts = 'https://fonts.googleapis.com/css2?family=Alexandria:wght@500;600;700;800&family=Aref+Ruqaa&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Readex+Pro:wght@400;500;600;700&family=Reem+Kufi:wght@600;700&display=swap';
+const fonts = 'https://fonts.googleapis.com/css2?family=Alexandria:wght@500;600;700;800&family=Aref+Ruqaa&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Readex+Pro:wght@400;500;600;700&family=Reem+Kufi:wght@600;700&family=Playfair+Display:ital,wght@1,600&display=swap';
 const icon = `data:image/svg+xml;base64,${Buffer.from(readFileSync(join(ROOT, 'public', 'icon.svg'))).toString('base64')}`;
 
 let html;

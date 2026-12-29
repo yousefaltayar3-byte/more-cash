@@ -10,7 +10,7 @@ import { hidden, hideBtn } from '../plan.js';
 import { loyaltyCard } from '../card.js';
 import { themeOf, themeStyle } from '../../../shared/menu-theme.js';
 import { chatSheet, loadChat, reviewPlaceSheet, setGuestTalk } from './guest-talk.js';
-import { menuHero, menuSections, menuTabs } from '../menu-view.js';
+import { giftStrip, menuFoot, menuHero, menuSections, menuTabs } from '../menu-view.js';
 import { itemEmoji } from '../emoji.js';
 import { blobUrl } from '../blob-url.js';
 import { artCut } from '../item-art.js';
@@ -299,8 +299,9 @@ export function guestView() {
   const shown = cats.map((c) => ({ c, items: m.items.filter((i) => i.categoryId === c.id && match(i)) })).filter((x) => x.items.length);
   const where = closed && !takeaway ? `<span class="qg-where off">${icon('check', 'sm')} ما عندك طاولة مفتوحة</span>` : `<button class="qg-where" data-action="qg-pick" aria-label="غيّر الطاولة أو سفري">${takeaway ? `${icon('sale', 'sm')} طلب سفري` : `${icon('table', 'sm')} ${esc(liveTable ?? m.table.name)}`}<small>غيّر</small></button>`;
   return `<div class="qg qm" style="${themeStyle(theme)}">
-    ${menuHero({ theme, shop: m.shop.name, logo: shopLogo(m.shop.logo, 'qm-logo', ''), chips: where, cover: theme.cover, items: m.items, photoOf })}
+    ${menuHero({ theme, shop: m.shop.name, logo: shopLogo(m.shop.logo, 'qm-logo', ''), chips: where, cover: theme.cover, items: m.items, photoOf, intro: !g.introSeen && (setTimeout(() => { g.introSeen = true; }, 1400), true) })}
     <div class="qm-talk"><button data-action="qc-open">${icon('talk', 'sm')} كلّم الكاشير${g.chatUnread ? `<b class="qc-badge">${g.chatUnread}</b>` : ''}</button><button data-action="qf-open">${icon('star', 'sm')} رأيك بالمكان</button></div>
+    ${g.card || me().phone ? '' : giftStrip(m.shop.welcomePoints, '<button data-action="qm-join">سجّل</button>')}
     ${pushInvite(g)}
     ${g.canOrder === false ? `<div class="qg-netnote">${icon('wifi', 'sm')}<span>تتصفح المنيو من برا المقهى. حتى ترسل طلب اتصل بواي فاي ${g.info?.wifi ? `<b dir="auto">${esc(g.info.wifi)}</b>` : 'المقهى'}.</span></div>` : ''}
     ${closed ? `<section class="qg-orders"><div class="qg-order closed"><span class="qg-oi">${icon('check', 'sm')}</span><div><b>${takeaway ? 'انسدّ طلبك · بالعافية' : `انسدّ حسابك على ${esc(latest.tableName)} · شكراً لزيارتك`}</b>
@@ -315,7 +316,7 @@ export function guestView() {
     <div class="qg-sticky"><label class="qg-search">${icon('search', 'sm')}<input id="qg-q" type="search" placeholder="دوّر بالمنيو…" value="${esc(g.q ?? '')}" data-input="qg-q" autocomplete="off" enterkeyhint="search"></label><button class="qc-btn" data-action="qc-open" aria-label="كلّم الكاشير${g.chatUnread ? `، ${g.chatUnread} رد جديد` : ''}">${icon('talk', 'sm')}${g.chatUnread ? `<b class="qc-badge">${g.chatUnread}</b>` : ''}</button>
       ${q ? '' : menuTabs(cats, g.activeCat ?? cats[0]?.id)}</div>
     <main class="qg-menu">${shown.length ? menuSections({ theme, sections: shown, photoOf, countOf }) : `<p class="qg-empty">ما لكينا «${esc(q)}» بالمنيو</p>`}
-      <p class="qg-foot">${mark()} يعمل بـ مور كاش</p></main>
+    ${menuFoot({ shop: m.shop.name, logo: shopLogo(m.shop.logo, 'qm-logo', ''), brand: mark() })}</main>
     ${count ? `<div class="qg-bar"><button data-action="qg-review"><span class="qg-count">${count}</span> ${g.editing ? 'ارجع لتعديل طلبك' : 'عرض السلة'} <b>${money(cartTotal())}</b></button></div>` : ''}
     ${g.sheet ? itemSheet(g) : ''}${g.review ? reviewSheet(g) : ''}${g.picking ? placesSheet(g) : ''}${g.confirmTable ? confirmTableSheet(g) : ''}${g.chatOpen ? chatSheet(g) : ''}${g.review5 ? reviewPlaceSheet(g) : ''}${g.welcome && !g.ready && !(g.welcome.kind === 'float' && count) && !g.review && !g.sheet && !g.picking && !g.confirmTable && !g.chatOpen && !g.review5 ? welcomeView(g) : ''}
   </div>`;
@@ -561,6 +562,7 @@ on({
     } catch (e) { editFailed(e); }
     await loadStatus();
   }),
+  'qm-join': () => { const g = G(); g.welcome = { kind: 'first', need: welcomeNeed(g) }; render(); },
   'wl-later': () => { G().welcome = null; render(); },
   'wl-save': async (_el, _e, d) => {
     const g = G();
