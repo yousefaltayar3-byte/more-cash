@@ -9,7 +9,7 @@ import { AppError, id as checkId } from './core.js';
 const SEEN_WINDOW_MS = 12 * 3600_000;
 export const TAKEAWAY = 'takeaway';
 const TOUCH_EVERY_MS = 5 * 60_000;
-const GUEST_PER_IP_HOUR = 30;
+const WRITES_PER_NET_HOUR = 300;
 
 function expandV6(s) {
   const [head, tail] = s.split('::');
@@ -48,15 +48,18 @@ export function createQrLinks({ db, now }) {
     return Boolean(await db.collection('devices').findOne({ tenantId, lastNet: key, lastSeenAt: { $gte: since } }, { projection: { _id: 1 } }));
   }
 
-  /** رمز الطاولة → مقهاها وطاولتها، مع حد للطلبات من نفس الشبكة */
-  async function resolve(token, ip, { requireNetwork = true } = {}) {
+  /** رمز الطاولة → مقهاها وطاولتها، مع حد للإرسال (لا للقراءة) من نفس الشبكة:
+   *  صفحة الزبون تسأل كل 5 ثوانٍ، وكل زبائن المقهى بعنوان واحد — عدّ القراءة كان يوقف المنيو على الكل بعد دقايق */
+  async function resolve(token, ip, { requireNetwork = true, write = false } = {}) {
     if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{16,64}$/.test(token)) throw new AppError(404, 'QR_UNKNOWN_TABLE');
     const link = await LINKS().findOne({ token });
     if (!link) throw new AppError(404, 'QR_UNKNOWN_TABLE');
     const key = ipKey(ip) ?? 'unknown';
-    const t = Date.now();
-    const h = hits.get(key);
-    if (!h || t - h.since >= 3600_000) { hits.set(key, { count: 1, since: t }); if (hits.size > 5000) hits.clear(); } else if (++h.count > GUEST_PER_IP_HOUR * 10) throw new AppError(429, 'TOO_MANY_ATTEMPTS');
+    if (write) {
+      const t = Date.now();
+      const h = hits.get(key);
+      if (!h || t - h.since >= 3600_000) { if (hits.size > 5000) hits.clear(); hits.set(key, { count: 1, since: t }); } else if (++h.count > WRITES_PER_NET_HOUR) throw new AppError(429, 'TOO_MANY_ATTEMPTS');
+    }
     const onNetwork = await sameNetwork(link.tenantId, ip);
     if (requireNetwork && !onNetwork) throw new AppError(403, 'QR_NOT_ON_NETWORK');
     return { tenantId: link.tenantId, tableId: link.tableId, key, onNetwork };

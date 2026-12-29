@@ -13,6 +13,7 @@ import { createHr } from './hr.js';
 import { createSales } from './sales.js';
 import { createShifts } from './shifts.js';
 import { createQr } from './qr.js';
+import { createGuest } from './guest.js';
 import { createWallet } from './wallet.js';
 import { createAdvisor } from './advisor.js';
 import { createMessages } from './messages.js';
@@ -30,10 +31,11 @@ export function createApp({ db, now = () => new Date(), newId = () => crypto.ran
   const sales = createSales(ctx);
   const reports = createReports(ctx);
   // يرث ctx حياً (ctx.plan يتغير مع كل طلب) ويضيف الكتالوج والمبيعات
-  const qr = createQr({ ...ctx, catalog, sales, get plan() { return ctx.plan; } });
+  const qr = createQr({ ...ctx, catalog, sales, guest: () => guest, get plan() { return ctx.plan; } });
+  const guest = createGuest(ctx, { qr });
   const advisor = createAdvisor(ctx, { reports, catalog });
   const messages = createMessages(ctx);
-  ctx.services = { auth, settings, catalog, sales, reports, qr, advisor, messages };
+  ctx.services = { auth, settings, catalog, sales, reports, qr, guest, advisor, messages };
   // النسخة الأساسية: شاشة البيع لا تعرض النقاط ولا طلبات الطاولات
   const maskPlan = (st) => (ctx.plan === 'basic' && st ? { ...st, loyalty: { ...(st.loyalty ?? {}), enabled: false }, features: { ...(st.features ?? {}), qr: false } } : st);
 
@@ -80,6 +82,15 @@ export function createApp({ db, now = () => new Date(), newId = () => crypto.ran
     ['POST', '/api/pos/qr/:id/accept', (actor, req, p) => qr.decide(actor, p.id, true, null, req.body?.rev)],
     ['POST', '/api/pos/qr/:id/reject', (actor, req, p) => qr.decide(actor, p.id, false, req.body?.reason)],
     ['POST', '/api/pos/qr/:id/block', (actor, req, p) => qr.block(actor, p.id)],
+    // تشات الزبون ويّا الكاشير، ورأي الزبون، وشكل المنيو (2026-12-29)
+    ['GET', '/api/pos/chats', (actor) => guest.inbox(actor)],
+    ['GET', '/api/pos/chats/:id', (actor, req, p) => guest.open(actor, p.id)],
+    ['POST', '/api/pos/chats/:id', (actor, req, p) => guest.reply(actor, p.id, req.body)],
+    ['POST', '/api/pos/chats/:id/block', (actor, req, p) => guest.blockThread(actor, p.id)],
+    ['GET', '/api/admin/feedback', (actor) => guest.reviews(actor)],
+    ['POST', '/api/admin/feedback/:id/done', (actor, req, p) => guest.reviewDone(actor, p.id, req.body)],
+    ['GET', '/api/admin/menu-theme', (actor) => guest.getTheme(actor)],
+    ['PUT', '/api/admin/menu-theme', (actor, req) => guest.saveTheme(actor, req.body)],
     ['GET', '/api/pos/qr-blocks', (actor) => qr.blocks(actor)],
     ['DELETE', '/api/pos/qr-blocks/:id', (actor, req, p) => qr.unblock(actor, p.id)],
     ['POST', '/api/kds/:id/advance', (actor, req, p) => sales.kdsAdvance(actor, p.id, req.body)],

@@ -68,3 +68,24 @@ export async function resizeLogo(file) {
     throw new Error('LOGO_TOO_BIG');
   } finally { URL.revokeObjectURL(url); }
 }
+
+/** صورة واجهة المنيو: لحد 900 بكسل بنفس النسب. cut = خلفيتها شفافة (تركب على لون الواجهة) */
+export async function resizeCover(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = reject; i.src = url; });
+    for (const [max, q] of [[900, 0.82], [900, 0.65], [700, 0.7], [520, 0.7], [400, 0.6]]) {
+      const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      const g = c.getContext('2d');
+      g.drawImage(img, 0, 0, c.width, c.height);
+      const a = (x, y) => g.getImageData(x, y, 1, 1).data[3];
+      const cut = [a(0, 0), a(c.width - 1, 0), a(0, c.height - 1), a(c.width - 1, c.height - 1)].filter((v) => v < 30).length >= 2;
+      let src = c.toDataURL('image/webp', q);
+      if (!src.startsWith('data:image/webp')) src = cut ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', q);
+      if (src.length <= 178_000) return { src, cut };
+    }
+    throw new Error('COVER_TOO_BIG');
+  } finally { URL.revokeObjectURL(url); }
+}

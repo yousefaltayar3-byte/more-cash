@@ -18,6 +18,8 @@ const BLOCKED = [
   [/^\/api\/hr(\/|$)/, 'hr'],
   [/^\/api\/admin\/qr-links(\/|$)/, 'qr'],
   [/^\/api\/pos\/qr(\/|-blocks|$)/, 'qr'],
+  [/^\/api\/pos\/chats(\/|$)/, 'qr'],
+  [/^\/api\/admin\/(feedback|menu-theme)(\/|$)/, 'qr'],
   [/^\/api\/admin\/menu\/scan$/, 'scan'],
   [/^\/api\/account\/branches\/report$/, 'branches'],
   [/^\/api\/admin\/coupons(\/|$)/, 'loyalty'],

@@ -3,6 +3,7 @@ import { calculateTicket, unitPrice } from '../../../shared/calc.js';
 import { loyaltyOf, nearBirthday, nextTier, stampDiscount, stampFreeLine, stampsOf, tierDiscountOf, tierOf } from '../../../shared/loyalty.js';
 import { stampCard } from '../card.js';
 import { isBasic } from '../plan.js';
+import { chatButton, chatModals, loadChats } from './pos-chat.js';
 import { qrSvg } from '../../../shared/qrcode.js';
 import { esc, money, parseAmount, pct, time } from '../../../shared/format.js';
 import { del, get, post, uid } from '../api.js';
@@ -317,6 +318,7 @@ function ticketPane(s) {
       <div class="ticket-meta">
         <select id="pos-dining" data-change="pos-dining" aria-label="نوع الطلب">${dining.map((d) => `<option value="${d.id}" ${cart.diningOption === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select>
         <button class="customer-chip ${customer ? 'set' : ''}" data-action="pos-customer">${icon('user', 'sm')} ${customer ? `${esc(customer.name)}${s.settings.loyalty?.enabled ? ` · ${customer.points} نقطة` : ''}${customer.wallet ? ` · رصيد ${money(customer.wallet, { symbol: false })}` : ''}${cartStamp() ? ` · ${cartStamp().ready ? `${esc(cartStamp().cfg.label)} مجاني جاهز` : `${cartStamp().have}/${cartStamp().cfg.need} أختام`}` : ''}` : 'إضافة عميل'}</button>
+        ${s.settings.features.qr ? chatButton() : ''}
       </div>
       ${customer?.allergy || customer?.prefs || customer?.birthdaySoon ? `<div class="cust-hint">${customer.birthdaySoon ? `<span>${icon('star', 'sm')} عيد ميلاده هالأيام</span>` : ''}${customer.allergy ? `<span class="warn">${icon('alert', 'sm')} حساسية: ${esc(customer.allergy)}</span>` : ''}${customer.prefs ? `<span>${esc(customer.prefs)}</span>` : ''}</div>` : ''}
     </div>
@@ -350,6 +352,7 @@ function tierInfo(s, c) {
 }
 
 export const modals = {
+  ...chatModals,
   'qr-inbox'(s) {
     const list = qrWaiting(s);
     const gone = (s.qrPending ?? []).filter((o) => o.status === 'cancelled');
@@ -1042,5 +1045,6 @@ function startQrPolling() {
   clearInterval(qrTimer);
   if (!state.settings?.features?.qr) return;
   loadQr().catch(() => {});
-  qrTimer = setInterval(() => { if (state.employee && state.settings?.features?.qr) loadQr().catch(() => {}); else clearInterval(qrTimer); }, 10_000);
+  loadChats().then(render).catch(() => {});
+  qrTimer = setInterval(() => { if (state.employee && state.settings?.features?.qr) { loadQr().catch(() => {}); if (state.modal?.type !== 'guest-chats') loadChats().then(render).catch(() => {}); } else clearInterval(qrTimer); }, 10_000);
 }

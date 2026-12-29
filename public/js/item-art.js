@@ -43,5 +43,13 @@ export function artUrl(key) {
   return `img/items/${key}.webp`;
 }
 
+/** نفس الصورة بلا خلفية: تركب على أي لون بمنيو الزبون (public/img/cut) */
+export function artCut(item) {
+  const key = item?.emoji ? null : artKey(item?.name);
+  if (!key) return null;
+  const embedded = globalThis.MORECASH_ITEM_CUT;
+  return embedded ? (embedded[key] ? blobUrl(`cut:${key}`, 1, embedded[key]) : null) : `img/cut/${key}.webp`;
+}
+
 /** الصورة الافتراضية للصنف إن لم تكن له صورة ولا إيموجي مختار */
 export const itemArt = (item) => (item?.emoji ? null : artUrl(artKey(item?.name)));

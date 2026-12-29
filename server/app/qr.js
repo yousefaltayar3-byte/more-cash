@@ -4,6 +4,7 @@
 // فإذا دفع الزبون لاحقاً لا يتكرر على شاشة التحضير.
 import { unitPrice } from '../../shared/calc.js';
 import { latinDigits as latin } from '../../shared/menu-import.js';
+import { themeOf } from '../../shared/menu-theme.js';
 import { AppError, audit, bad, conflict, getSettings, id as checkId, int, isDup, nextSeq, notFound, out, requirePerm, str } from './core.js';
 
 const MAX_LINES = 30;
@@ -43,7 +44,7 @@ export function createQr(ctx) {
     const orderFrom = orderFromOf(settings);
     // كلمة السر تطلع للزبون بس إذا صاحب المقهى اختار «اسم الشبكة وكلمة السر»، وبس وهو مو على الشبكة (ما يحتاجها إذا متصل)
     const wifiPass = settings.qrWifiShowPass && settings.qrWifiPass && !onNetwork ? settings.qrWifiPass : null;
-    return { shop: { name: settings.name, logo: settings.logo?.src ?? null }, table: { name: table?.name ?? '', takeaway }, wifi: settings.qrWifi ?? null, ...(wifiPass ? { wifiPass } : {}), enabled: !!settings.features?.qr && !!table,
+    return { theme: themeOf(settings.menuTheme), shop: { name: settings.name, logo: settings.logo?.src ?? null }, table: { name: table?.name ?? '', takeaway }, wifi: settings.qrWifi ?? null, ...(wifiPass ? { wifiPass } : {}), enabled: !!settings.features?.qr && !!table,
       onNetwork: !!onNetwork, orderFrom, canOrder: !!onNetwork || orderFrom === 'anywhere' };
   }
   /** الإرسال والتعديل: من شبكة المقهى، إلا إذا صاحب المقهى فتح الطلب من أي مكان */
@@ -58,6 +59,7 @@ export function createQr(ctx) {
     const cat = await catalog.posCatalog();
     const usedMods = new Set(cat.items.flatMap((i) => i.modifierIds ?? []));
     return {
+      theme: { ...themeOf(settings.menuTheme), cover: await ctx.guest().cover(themeOf(settings.menuTheme)) },
       shop: { name: settings.name, logo: settings.logo?.src ?? null }, table: { name: table.name, takeaway: !!table.takeaway },
       // الولاء فعّال: صفحة الزبون تشرح أن رقمه يجمع له نقاطاً
       loyalty: ctx.plan !== 'basic' && !!settings.loyalty?.enabled,
@@ -326,6 +328,10 @@ export function createQr(ctx) {
     requirePerm(actor, 'pos.sell');
     const o = await C('qr_orders').findOne({ _id: checkId(orderId) });
     if (!o) throw notFound();
+    return blockGuest(actor, o);
+  }
+  async function blockGuest(actor, o) {
+    requirePerm(actor, 'pos.sell');
     try { await C('qr_blocks').insertOne({ _id: newId(), guestId: o.guestId, tableName: o.tableName, guestName: o.guestName ?? null, at: now(), by: actor.name }); } catch (e) { if (!isDup(e)) throw e; }
     await C('qr_orders').updateMany({ guestId: o.guestId, status: 'pending' }, { $set: { status: 'rejected', reason: 'محظور', decidedAt: now(), decidedBy: actor.name } });
     await audit({ ...ctx, actor }, 'qr.block', { table: o.tableName, guest: o.guestName ?? null });
@@ -356,5 +362,5 @@ export function createQr(ctx) {
     }));
   }
 
-  return { info, requireOrderNetwork, busyTables, menu, submit, edit, guestOrders, guestCard, pending, decide, block, blocks, unblock, kitchen };
+  return { info, requireOrderNetwork, busyTables, menu, submit, edit, guestOrders, guestCard, pending, decide, block, blockGuest, blocks, unblock, kitchen };
 }

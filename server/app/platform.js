@@ -374,12 +374,12 @@ export function createPlatform({ db, now = () => new Date(), newId = () => crypt
       if (req.path.startsWith('/api/qr/')) {
         const q = req.query ?? {};
         // المنيو و«بطاقتي» وحالة الطلبات من أي شبكة (2026-12-07)؛ الإرسال والتعديل من شبكة المقهى إلا إذا فتحه صاحب المقهى (qrOrderFrom)
-        const link = await qrLinks.resolve(req.method === 'POST' ? req.body?.t : q.t, ip, { requireNetwork: false });
+        const link = await qrLinks.resolve(req.method === 'POST' ? req.body?.t : q.t, ip, { requireNetwork: false, write: req.method === 'POST' });
         if (await isDisabled(link.tenantId)) throw new AppError(403, 'QR_DISABLED');
         // اشتراك المقهى (أو حساب المالك للفرع) لازم يكون فعّالاً حتى يستقبل طلبات الطاولات
         const owner = await db.collection('accounts').findOne({ $or: [{ tenantId: link.tenantId }, { branches: link.tenantId }] }, { projection: { email: 1, sub: 1 } });
         if (!['active', 'trial'].includes(subs.stateOf(owner).status)) throw new AppError(403, 'QR_DISABLED');
-        const svc = (await appFor(link.tenantId)).ctx.services.qr;
+        const { qr: svc, guest: guestSvc } = (await appFor(link.tenantId)).ctx.services;
         if (key === 'GET /api/qr/info') return { status: 200, body: await svc.info(link.tableId, link.onNetwork) };
         // «وين قاعد؟» (2026-12-07): سفري وطاولات المقهى برموزها، حتى الزبون يبدّل من نفس الصفحة بدل ما يبقى على طاولة الرابط المحفوظ
         if (key === 'GET /api/qr/places') {
@@ -399,7 +399,11 @@ export function createPlatform({ db, now = () => new Date(), newId = () => crypt
         if (key === 'POST /api/qr/order') { await svc.requireOrderNetwork(link.onNetwork); return { status: 200, body: await svc.submit(link.tableId, req.body, { ipKey: link.key, offNetwork: !link.onNetwork }) }; }
         if (key === 'POST /api/qr/edit') { await svc.requireOrderNetwork(link.onNetwork); return { status: 200, body: await svc.edit(link.tableId, req.body) }; }
         if (key === 'GET /api/qr/status') return { status: 200, body: await svc.guestOrders(link.tableId, q.g) };
-        if (key === 'GET /api/qr/me') { (await appFor(link.tenantId)).ctx.plan = subs.stateOf(owner).plan; return { status: 200, body: { card: await svc.guestCard(link.tableId, q.g) } }; }
+        if (key === 'GET /api/qr/me') { (await appFor(link.tenantId)).ctx.plan = subs.stateOf(owner).plan; return { status: 200, body: { card: await svc.guestCard(link.tableId, q.g), ...(await guestSvc.guestState(q.g)) } }; }
+        // تشات الزبون ويّا الكاشير، ورأيه بالمكان (server/app/guest.js)
+        if (key === 'GET /api/qr/chat') return { status: 200, body: await guestSvc.guestThread(q.g) };
+        if (key === 'POST /api/qr/chat') return { status: 200, body: await guestSvc.guestSend(link.tableId, req.body, link.onNetwork) };
+        if (key === 'POST /api/qr/feedback') return { status: 200, body: await guestSvc.review(link.tableId, req.body, link.onNetwork) };
         return { status: 404, body: { error: 'NOT_FOUND' } };
       }
 

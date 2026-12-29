@@ -132,7 +132,9 @@ test('رمز السفري واسم الواي فاي: الاسم مطلوب، ت
   const tw = links.find((l) => l.takeaway);
   assert.ok(tw && tw.tableName === 'سفري', 'رمز السفري أول القائمة');
   const info = (await call('g', 'GET', '/api/qr/info', null, { t: tw.token }, HOME)).body;
-  assert.deepEqual(info, { shop: { name: 'مقهى الزيتون', logo: null }, table: { name: 'سفري', takeaway: true }, wifi: 'Zaytoon-Guests', enabled: true, onNetwork: false, orderFrom: 'network', canOrder: false }, 'من البيت: يتصفح بس ما يطلب');
+  const { theme, ...rest } = info;
+  assert.equal(theme.preset, 'petrol');
+  assert.deepEqual(rest, { shop: { name: 'مقهى الزيتون', logo: null }, table: { name: 'سفري', takeaway: true }, wifi: 'Zaytoon-Guests', enabled: true, onNetwork: false, orderFrom: 'network', canOrder: false }, 'من البيت: يتصفح بس ما يطلب');
   assert.equal((await call('g', 'GET', '/api/qr/menu', null, { t: tw.token }, HOME)).status, 200);
   assert.equal((await call('g', 'GET', '/api/qr/info', null, { t: tw.token })).body.onNetwork, true);
 

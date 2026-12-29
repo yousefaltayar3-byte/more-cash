@@ -17,6 +17,8 @@ import { FLOOR_H, FLOOR_W, floorMap, installFloorEditor } from '../floor.js';
 import { hrPage, loadHr } from './hr.js';
 import { advisorPage, loadAdvisor } from './advisor.js';
 import { loadMessages, messagesPage } from './messages.js';
+import { loadLook, lookPage } from './menu-look.js';
+import { feedbackPage, loadFeedback } from './feedback.js';
 import { busy, can, fail, field, modalFrame, on, openModal, render, state, toast } from '../ui.js';
 import { openMenuImport } from './menu-import.js';
 import { hidden, hideBtn, isBasic, lockTag, lockedView, locked } from '../plan.js';
@@ -32,6 +34,8 @@ const SECTIONS = [
   ['shifts', 'الورديات', 'clock', 'admin.reports'],
   ['expenses', 'المصروفات والربح', 'cash', 'admin.reports'],
   ['items', 'الأصناف', 'cup', 'admin.catalog'],
+  ['menulook', 'شكل المنيو', 'star', 'admin.catalog'],
+  ['feedback', 'آراء الزبائن', 'star', 'admin.catalog'],
   ['categories', 'التصنيفات', 'layers', 'admin.catalog'],
   ['modifiers', 'الإضافات', 'plus', 'admin.catalog'],
   ['discounts', 'الخصومات والكوبونات', 'tag', 'admin.catalog'],
@@ -46,10 +50,10 @@ const SECTIONS = [
 // ترتيب الإدارة (طلب المالك 2026-12-06): 18 قسماً في 7 مجاميع بالقائمة؛ مجموعة «بلس» (2026-12-07) = رسائل الزبائن + المستشار الذكي، وأقسام المجموعة تبويبات أعلى الصفحة.
 // الروابط #/admin/<قسم> كما هي، فلا يتغير أي رابط قديم.
 const GROUPS = [
-  ['overview', 'نظرة عامة', 'chart', ['dashboard', 'daily']],
+  ['overview', 'نظرة عامة', 'chart', ['dashboard', 'daily', 'feedback']],
   ['plus', 'بلس', 'spark', ['messages', 'advisor']],
   ['numbers', 'الأرقام', 'list', ['reports', 'shifts', 'expenses']],
-  ['menu', 'المنيو', 'cup', ['items', 'categories', 'modifiers', 'discounts', 'floor']],
+  ['menu', 'المنيو', 'cup', ['items', 'menulook', 'categories', 'modifiers', 'discounts', 'floor']],
   ['stock', 'المخزون', 'box', ['inventory']],
   ['team', 'الفريق', 'users', ['employees', 'hr']],
   ['shop', 'المقهى', 'gear', ['settings', 'branches', 'audit']],
@@ -61,7 +65,7 @@ const groupOf = (k) => GROUPS.find(([, , , subs]) => subs.includes(k));
 const groupFirst = (subs) => subs.find((k) => allowed(k) && !locked(SECTION_FEATURE[k])) ?? subs.find(allowed);
 
 // أقسام ضمن الاشتراك الكامل (مقفلة في النسخة المجانية)
-const SECTION_FEATURE = { expenses: 'expenses', branches: 'branches', inventory: 'inventory', hr: 'hr', messages: 'messages' };
+const SECTION_FEATURE = { expenses: 'expenses', branches: 'branches', inventory: 'inventory', hr: 'hr', messages: 'messages', menulook: 'qr', feedback: 'qr' };
 const firstSection = () => SECTIONS.find(([k, , , p]) => can(p) && !locked(SECTION_FEATURE[k]))?.[0] ?? SECTIONS.find(([, , , p]) => can(p))?.[0];
 
 const tz = () => state.settings?.tzOffsetMin ?? 180;
@@ -284,6 +288,8 @@ function delta(now, before) {
 const PAGES = {
   advisor: (s) => advisorPage(s),
   messages: () => messagesPage(),
+  menulook: () => lookPage(),
+  feedback: () => feedbackPage(),
   floor(s, a) {
     const ed = a.floor;
     const head = `<div class="page-head"><h1>خريطة الطاولات</h1><span class="spacer"></span>
@@ -628,7 +634,7 @@ const AUDIT_LABELS = {
   'item.create': 'صنف جديد', 'item.update': 'تعديل صنف/سعر', 'items.archive': 'أرشفة صنف', 'categories.archive': 'أرشفة تصنيف', 'modifiers.archive': 'أرشفة إضافة',
   'shift.open': 'فتح وردية', 'shift.close': 'إغلاق وردية', 'shift.pay_in': 'إدخال نقد للدرج', 'shift.pay_out': 'سحب نقد من الدرج',
   'ticket.delete': 'حذف تذكرة محفوظة', 'ticket.move': 'نقل طاولة', 'employee.create': 'موظف جديد', 'employee.update': 'تعديل موظف', 'settings.update': 'تعديل الإعدادات',
-  'expense.create': 'مصروف', 'expense.delete': 'حذف مصروف',
+  'menu.theme': 'شكل المنيو', 'expense.create': 'مصروف', 'expense.delete': 'حذف مصروف',
 };
 const AUDIT_WARN = new Set(['inventory.delete', 'inventory.cost', 'receipt.refund', 'receipt.cancel', 'inventory.receive_fix', 'hr.adjustment_delete', 'hr.attendance_fix', 'discount.restricted', 'inventory.loss', 'inventory.adjust', 'shift.pay_out', 'ticket.delete', 'item.update', 'expense.delete']);
 
@@ -1227,6 +1233,8 @@ async function loadSection(sub) {
     employees: async () => { a.employees = await get('/api/admin/employees'); },
     advisor: loadAdvisor,
     messages: loadMessages,
+    menulook: loadLook,
+    feedback: loadFeedback,
     settings: async () => { [a.settings, a.account] = await Promise.all([get('/api/admin/settings'), loadAccount()]); },
   };
   await loaders[sub]?.();
@@ -1494,15 +1502,15 @@ on({
     }
     state.modal = null;
     toast('حُفظ الصنف', 'ok');
+    state.catalog = null; // قبل الانتظار: الرجوع السريع للبيع كان يحمّل القائمة ثم تنمسح هنا
     await loadSection('items');
-    state.catalog = null;
   }),
   'item-archive': () => busy(async () => {
     if (!state.modal.confirm) { state.modal.confirm = true; toast('اضغط مرة أخرى لأرشفة الصنف (يختفي من البيع وتبقى تقاريره)'); return; }
     await del(`/api/admin/items/${state.modal.item.id}`);
     state.modal = null;
+    state.catalog = null; // قبل الانتظار: الرجوع السريع للبيع كان يحمّل القائمة ثم تنمسح هنا
     await loadSection('items');
-    state.catalog = null;
   }),
 
   // التصنيفات والخصومات والإضافات

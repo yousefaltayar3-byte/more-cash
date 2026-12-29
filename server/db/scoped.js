@@ -5,7 +5,7 @@
 // المستندات ذات المعرّف الثابت (settings: 'store'، counters: 'receipt'…) تُخزَّن بمعرّف مسبوق
 // بالمقهى ('<tenantId>:store') كي لا تتصادم بين المقاهي، ويُعاد المعرّف الأصلي عند القراءة.
 
-const FIXED_ID = new Set(['settings', 'counters']);
+const FIXED_ID = new Set(['settings', 'counters', 'menu_media']);
 
 export function scopeDb(db, tenantId) {
   if (typeof tenantId !== 'string' || !tenantId) throw new Error('tenantId required');

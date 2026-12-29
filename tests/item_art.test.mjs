@@ -5,6 +5,7 @@ import { ART_KEYS, artKey, itemArt } from '../public/js/item-art.js';
 
 test('كل صورة افتراضية موجودة كملف', () => {
   for (const k of ART_KEYS) assert.ok(existsSync(new URL(`../public/img/items/${k}.webp`, import.meta.url)), k);
+  for (const k of ART_KEYS) assert.ok(existsSync(new URL(`../public/img/cut/${k}.webp`, import.meta.url)), `cut ${k}`);
 });
 
 test('الاسم يختار الصورة الأخص أولاً', () => {

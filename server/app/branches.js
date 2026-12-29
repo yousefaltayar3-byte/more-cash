@@ -11,7 +11,7 @@ import { scopeDb } from '../db/scoped.js';
 const MAX_BRANCHES = 20;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 // إعدادات تُنسخ للفرع الجديد (الاسم والعنوان والهاتف خاصة بكل فرع)
-const COPY_SETTINGS = ['tax', 'loyalty', 'paymentTypes', 'diningOptions', 'features', 'receipt', 'cashVarianceAlert', 'reportPhone', 'tzOffsetMin', 'currency'];
+const COPY_SETTINGS = ['tax', 'loyalty', 'paymentTypes', 'diningOptions', 'features', 'receipt', 'cashVarianceAlert', 'reportPhone', 'tzOffsetMin', 'currency', 'menuTheme'];
 
 export const branchIds = (acc) => (Array.isArray(acc?.branches) && acc.branches.length ? acc.branches : [acc.tenantId]);
 
@@ -122,6 +122,8 @@ async function copyCatalog(from, to) {
     const img = await from.collection('item_images').findOne({ _id: it._id });
     if (img) await to.collection('item_images').insertOne({ ...strip(img), _id: ids.get(it._id) });
   }
+  const cover = await from.collection('menu_media').findOne({ _id: 'cover' });
+  if (cover) await to.collection('menu_media').insertOne({ ...strip(cover), _id: 'cover' });
   const itemIds = new Set(items.map((i) => i._id));
   for (const v of variants.filter((x) => itemIds.has(x.itemId))) map(v._id);
   for (const v of variants.filter((x) => itemIds.has(x.itemId))) {

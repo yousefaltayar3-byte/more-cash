@@ -8,9 +8,12 @@ import { customerApp, mark, shopLogo } from '../brand.js';
 import { alertReady, askNotify, canNotify, iosInstallHint, iosNeedsInstall, pushOn, pushSupported, readyOverlay, restoreTitle, unlockAudio } from '../notify.js';
 import { hidden, hideBtn } from '../plan.js';
 import { loyaltyCard } from '../card.js';
+import { themeOf, themeStyle } from '../../../shared/menu-theme.js';
+import { chatSheet, loadChat, reviewPlaceSheet, setGuestTalk } from './guest-talk.js';
+import { menuHero, menuSections, menuTabs } from '../menu-view.js';
 import { itemEmoji } from '../emoji.js';
 import { blobUrl } from '../blob-url.js';
-import { itemArt } from '../item-art.js';
+import { artCut } from '../item-art.js';
 import { cleanPhone, markWelcome, nextWelcome, readWelcome } from '../welcome.js';
 import { busy, on, render, state, toast } from '../ui.js';
 
@@ -31,6 +34,9 @@ const ERR = {
   QR_BLOCKED: ['lock', 'ما تگدر تطلب من هذا الجهاز', 'تواصل ويا الكاشير.'],
   TOO_MANY_ATTEMPTS: ['clock', 'محاولات كثيرة', 'انتظر شوية وارجع حاول.'],
 };
+
+// التشات والرأي يستخدمون نفس حالة الصفحة وهوية الزبون
+setGuestTalk({ G: () => G(), guestId: () => guestId(), me: () => me() });
 
 let timer = null;
 let spyOn = false;
@@ -99,7 +105,8 @@ async function loadStatus() {
   const at = Date.now();
   g.orders = orders.map((o) => ({ ...o, until: o.editLeftMs > 0 ? at + o.editLeftMs : 0 }));
   if (g.editing && !g.orders.some((o) => o.id === g.editing.id && o.status === 'pending')) stopEditing('ما عاد تگدر تعدّل: الكاشير استلم طلبك');
-  if (me) g.card = me.card;
+  if (me) { g.card = me.card; g.reviewed = me.reviewed; if (!g.chatOpen && me.chatUnread > (g.chatUnread ?? 0)) toast('الكاشير رد عليك', 'ok'); g.chatUnread = g.chatOpen ? 0 : me.chatUnread; }
+  if (g.chatOpen) await loadChat();
   offerWelcome();
   tick();
   // طلب صار «جاهز» منذ آخر تحديث (لا عند فتح الصفحة أول مرة على طلب جاهز من قبل)
@@ -120,7 +127,7 @@ function welcomeNeed(g) {
 function offerWelcome() {
   const g = G();
   if (g.welcome || !g.menu) return;
-  const busyNow = !!(g.sheet || g.review || g.picking || g.confirmTable || g.editing || g.ready || g.cart.length || g.q);
+  const busyNow = !!(g.sheet || g.review || g.picking || g.confirmTable || g.editing || g.ready || g.chatOpen || g.review5 || g.cart.length || g.q);
   const kind = nextWelcome(readWelcome(g.menu.shop.name), { now: Date.now(), need: welcomeNeed(g), waiting: waitingOrder(g), busy: busyNow });
   if (!kind) return;
   g.welcome = { kind, need: welcomeNeed(g) };
@@ -199,7 +206,7 @@ function birthdayPicker(saved) {
 const modsOf = (item) => (G().menu.modifiers ?? []).filter((m) => item.modifierIds.includes(m.id));
 const lineTotal = (l) => unitPrice(l.price, l.options.map((o) => o.price)) * l.qty;
 const cartTotal = () => G().cart.reduce((a, l) => a + lineTotal(l), 0);
-const imgOf = (item) => { const im = G().images[item.id]; return im && im.v === item.imageV ? blobUrl(`item:${item.id}`, im.v, im.src) : itemArt(item); };
+const imgOf = (item) => { const im = G().images[item.id]; return im && im.v === item.imageV ? blobUrl(`item:${item.id}`, im.v, im.src) : artCut(item); };
 
 const STATUS = { cancelled: ['ألغيت هذا الطلب', 'bad', 'x'], pending: ['بانتظار تأكيد الكاشير', 'warn', 'clock'], accepted: ['انقبل وصار يتحضّر', 'ok', 'check'], rejected: ['ما انقبل', 'bad', 'x'], expired: ['انتهت مهلته — اطلب من جديد أو اسأل الكاشير', 'bad', 'clock'] };
 // الطلب المقبول يتبع شاشة التحضير: بالدور ← يتحضّر ← جاهز ← سُلّم
@@ -251,7 +258,7 @@ function blockedView(g) {
   const info = g.info;
   const shop = info?.shop?.name ? `<div class="qg-brand">${shopLogo(info.shop.logo, 'shop-logo qg-logo-sm', mark())}<b>${esc(info.shop.name)}</b>${info.table?.name ? `<span>${info.table.takeaway ? 'طلب سفري' : esc(info.table.name)}</span>` : ''}</div>` : '';
   if (g.error === 'QR_NOT_ON_NETWORK') {
-    return `<div class="qg qg-gate">${shop}
+    return `<div class="qg qm qg-gate" style="${themeStyle(info?.theme)}">${shop}
       <div class="qg-gate-card">
         <svg class="qg-wifi" viewBox="0 0 120 96" aria-hidden="true"><path d="M8 34a74 74 0 0 1 104 0" /><path d="M24 50a52 52 0 0 1 72 0" /><path d="M40 66a30 30 0 0 1 40 0" /><circle cx="60" cy="82" r="7" /></svg>
         <h1>اتصل بواي فاي المقهى حتى تطلب</h1>
@@ -267,7 +274,7 @@ function blockedView(g) {
       </div></div>`;
   }
   const [ic, title, text] = ERR[g.error] ?? ['alert', 'تعذّر تحميل القائمة', 'تأكد من الاتصال بالإنترنت وحاول مرة ثانية.'];
-  return `<div class="qg qg-gate">${shop}<div class="qg-gate-card"><span class="qg-ic">${icon(ic)}</span><h1>${title}</h1><p>${text}</p>
+  return `<div class="qg qm qg-gate" style="${themeStyle(info?.theme)}">${shop}<div class="qg-gate-card"><span class="qg-ic">${icon(ic)}</span><h1>${title}</h1><p>${text}</p>
     <button class="qg-btn" data-action="qg-retry">حاول مرة ثانية</button></div></div>`;
 }
 
@@ -279,20 +286,9 @@ export function guestView() {
   const count = g.cart.reduce((a, l) => a + l.qty, 0);
   const cats = m.categories.filter((c) => m.items.some((i) => i.categoryId === c.id));
   const takeaway = m.table.takeaway;
-  const row = (i) => {
-    const out = i.variants.every((v) => v.soldOut);
-    const prices = [...new Set(i.variants.filter((v) => !v.soldOut).map((v) => v.price))].sort((a, b) => a - b);
-    const src = imgOf(i);
-    const inCart = g.cart.filter((l) => l.itemName === i.name).reduce((a, l) => a + l.qty, 0);
-    const sizes = i.variants.length > 1 ? i.variants.map((v) => esc(v.name)).filter(Boolean).join(' · ') : '';
-    return `<button class="qg-card ${out ? 'out' : ''} ${src ? 'has-img' : ''}" data-action="qg-open" data-id="${i.id}" ${out ? 'disabled' : ''} style="--c: var(--tile-${esc(i.color ?? 'olive')}, #0a7c55)" aria-label="${esc(i.name)}">
-      ${src ? `<img class="qg-card-media" src="${src}" alt="">` : `<span class="qg-card-media qg-card-emoji" aria-hidden="true">${esc(itemEmoji(i, cats.find((c) => c.id === i.categoryId)?.name))}</span>`}
-      ${inCart ? `<span class="qg-card-count">${inCart} بالسلة</span>` : ''}
-      ${out ? '<span class="qg-card-out">نفد</span>' : ''}
-      <span class="qg-card-info"><b>${esc(i.name)}</b>${sizes ? `<small>${sizes}</small>` : ''}
-        <span class="qg-card-foot"><span class="qg-card-price">${out ? '—' : `${prices.length > 1 ? '<small>من</small> ' : ''}${money(prices[0])}`}</span>${out ? '' : `<span class="qg-card-add">${icon('plus', 'sm')}</span>`}</span></span>
-    </button>`;
-  };
+  const theme = m.theme ?? g.info?.theme ?? themeOf(null);
+  const photoOf = (i) => { const im = g.images[i.id]; return i.imageV && im?.v === i.imageV ? blobUrl(`item:${i.id}`, im.v, im.src) : null; };
+  const countOf = (i) => g.cart.filter((l) => l.itemName === i.name).reduce((a, l) => a + l.qty, 0);
   // تذكرة الطاولة انسدّت (انباعت عند الكاشير): الزبون ما عاد على أي طاولة، والطلبات القديمة تختفي
   const latest = g.orders[0];
   const closed = !!(latest && latest.status === 'accepted' && latest.closed);
@@ -301,16 +297,14 @@ export function guestView() {
   const q = (g.q ?? '').trim();
   const match = (i) => !q || i.name.includes(q) || (i.variants ?? []).some((v) => (v.name ?? '').includes(q));
   const shown = cats.map((c) => ({ c, items: m.items.filter((i) => i.categoryId === c.id && match(i)) })).filter((x) => x.items.length);
-  return `<div class="qg">
-    <header class="qg-hero"><div class="qg-cover" aria-hidden="true"></div>
-      <div class="qg-id">${shopLogo(m.shop.logo, 'qg-logo', `<span class="qg-logo qg-logo-fb">${mark()}</span>`)}
-        <h1>${esc(m.shop.name)}</h1>
-        <div class="qg-chips">${closed && !takeaway ? `<span class="qg-where off">${icon('check', 'sm')} ما عندك طاولة مفتوحة</span>` : `<button class="qg-where" data-action="qg-pick" aria-label="غيّر الطاولة أو سفري">${takeaway ? `${icon('sale', 'sm')} طلب سفري` : `${icon('table', 'sm')} ${esc(liveTable ?? m.table.name)}`}<small>غيّر</small></button>`}<span class="qg-chip">${icon('cash', 'sm')} الدفع عند الكاشير</span></div>
-        <ol class="qg-how"><li><b>1</b>اختار</li><li><b>2</b>أضف للسلة</li><li><b>3</b>أرسل${takeaway ? ' واستلم' : ''}</li></ol></div></header>
+  const where = closed && !takeaway ? `<span class="qg-where off">${icon('check', 'sm')} ما عندك طاولة مفتوحة</span>` : `<button class="qg-where" data-action="qg-pick" aria-label="غيّر الطاولة أو سفري">${takeaway ? `${icon('sale', 'sm')} طلب سفري` : `${icon('table', 'sm')} ${esc(liveTable ?? m.table.name)}`}<small>غيّر</small></button>`;
+  return `<div class="qg qm" style="${themeStyle(theme)}">
+    ${menuHero({ theme, shop: m.shop.name, logo: shopLogo(m.shop.logo, 'qm-logo', ''), chips: where, cover: theme.cover, items: m.items, photoOf })}
+    <div class="qm-talk"><button data-action="qc-open">${icon('talk', 'sm')} كلّم الكاشير${g.chatUnread ? `<b class="qc-badge">${g.chatUnread}</b>` : ''}</button><button data-action="qf-open">${icon('star', 'sm')} رأيك بالمكان</button></div>
     ${pushInvite(g)}
     ${g.canOrder === false ? `<div class="qg-netnote">${icon('wifi', 'sm')}<span>تتصفح المنيو من برا المقهى. حتى ترسل طلب اتصل بواي فاي ${g.info?.wifi ? `<b dir="auto">${esc(g.info.wifi)}</b>` : 'المقهى'}.</span></div>` : ''}
     ${closed ? `<section class="qg-orders"><div class="qg-order closed"><span class="qg-oi">${icon('check', 'sm')}</span><div><b>${takeaway ? 'انسدّ طلبك · بالعافية' : `انسدّ حسابك على ${esc(latest.tableName)} · شكراً لزيارتك`}</b>
-      <span>${takeaway ? 'إذا تريد شي ثاني اطلب من المنيو.' : 'ما عندك طاولة مفتوحة هسه. إذا تريد تطلب مرة ثانية اختار من المنيو.'}</span></div></div></section>` : ''}
+      <span>${takeaway ? 'إذا تريد شي ثاني اطلب من المنيو.' : 'ما عندك طاولة مفتوحة هسه. إذا تريد تطلب مرة ثانية اختار من المنيو.'}</span>${g.reviewed ? '' : '<button class="qf-ask" data-action="qf-open">شلون جانت زيارتك؟ قيّمها</button>'}</div></div></section>` : ''}
     ${live.length ? `<section class="qg-orders">${live.slice(0, 3).map((o) => { const [t, cls, ic] = stateOf(o); return `<div class="qg-order ${cls}"><span class="qg-oi">${icon(ic, 'sm')}</span><div><b>${t}${o.number ? ` · رقم طلبك Q${o.number}` : ''}</b>
       <span>${o.prep?.status === 'ready' ? (takeaway ? 'استلمه من الكاشير' : 'يوصلك هسه') : `${o.lines.reduce((a, l) => a + l.qty, 0)} صنف · ${money(o.total)}`}${o.reason ? ` · ${esc(o.reason)}` : ''}${o.rev > 1 && o.status === 'pending' ? ' · معدّل' : ''}</span>
       ${editable(o) ? `<div class="qg-edit-row"><button data-action="qg-edit" data-id="${o.id}">${icon('edit', 'sm')} عدّل الطلب</button><button class="ghost" data-action="qg-cancel" data-id="${o.id}">${g.confirmCancel === o.id ? 'اضغط مرة ثانية للإلغاء' : 'إلغاء'}</button><span class="qg-left" data-until="${o.until}">${leftText(o.until)}</span></div>` : ''}</div></div>`; }).join('')}
@@ -318,13 +312,12 @@ export function guestView() {
         : waitingOrder(g) ? `<p class="qg-keep">${icon('alert', 'sm')} خلي الصفحة مفتوحة: ننبهك بصوت لما يجهز طلبك</p>` : ''}</section>` : ''}
     ${g.ready ? readyOverlay(`Q${g.ready.number}`, g.ready.takeaway ? 'تفضل استلمه من الكاشير' : 'يوصلك للطاولة هسه', 'qg-ready-ok') : ''}
     ${g.card ? `<div class="qg-card-wrap">${loyaltyCard(g.card, { compact: true })}</div>` : ''}
-    <div class="qg-sticky"><label class="qg-search">${icon('search', 'sm')}<input id="qg-q" type="search" placeholder="دوّر بالمنيو…" value="${esc(g.q ?? '')}" data-input="qg-q" autocomplete="off" enterkeyhint="search"></label>
-      ${q ? '' : `<nav class="qg-cats" aria-label="أقسام المنيو">${cats.map((c) => `<button class="${c.id === (g.activeCat ?? cats[0]?.id) ? 'on' : ''}" data-action="qg-cat" data-id="${c.id}">${esc(c.name)}</button>`).join('')}</nav>`}</div>
-    <main class="qg-menu">${shown.length ? shown.map(({ c, items }) => `<section class="qg-sec" id="qg-sec-${c.id}" data-cat="${c.id}"><h2><span>${esc(c.name)}</span><small>${items.length}</small></h2>
-      <div class="qg-grid">${items.map(row).join('')}</div></section>`).join('') : `<p class="qg-empty">ما لكينا «${esc(q)}» بالمنيو</p>`}
+    <div class="qg-sticky"><label class="qg-search">${icon('search', 'sm')}<input id="qg-q" type="search" placeholder="دوّر بالمنيو…" value="${esc(g.q ?? '')}" data-input="qg-q" autocomplete="off" enterkeyhint="search"></label><button class="qc-btn" data-action="qc-open" aria-label="كلّم الكاشير${g.chatUnread ? `، ${g.chatUnread} رد جديد` : ''}">${icon('talk', 'sm')}${g.chatUnread ? `<b class="qc-badge">${g.chatUnread}</b>` : ''}</button>
+      ${q ? '' : menuTabs(cats, g.activeCat ?? cats[0]?.id)}</div>
+    <main class="qg-menu">${shown.length ? menuSections({ theme, sections: shown, photoOf, countOf }) : `<p class="qg-empty">ما لكينا «${esc(q)}» بالمنيو</p>`}
       <p class="qg-foot">${mark()} يعمل بـ مور كاش</p></main>
     ${count ? `<div class="qg-bar"><button data-action="qg-review"><span class="qg-count">${count}</span> ${g.editing ? 'ارجع لتعديل طلبك' : 'عرض السلة'} <b>${money(cartTotal())}</b></button></div>` : ''}
-    ${g.sheet ? itemSheet(g) : ''}${g.review ? reviewSheet(g) : ''}${g.picking ? placesSheet(g) : ''}${g.confirmTable ? confirmTableSheet(g) : ''}${g.welcome && !g.ready && !(g.welcome.kind === 'float' && count) && !g.review && !g.sheet && !g.picking && !g.confirmTable ? welcomeView(g) : ''}
+    ${g.sheet ? itemSheet(g) : ''}${g.review ? reviewSheet(g) : ''}${g.picking ? placesSheet(g) : ''}${g.confirmTable ? confirmTableSheet(g) : ''}${g.chatOpen ? chatSheet(g) : ''}${g.review5 ? reviewPlaceSheet(g) : ''}${g.welcome && !g.ready && !(g.welcome.kind === 'float' && count) && !g.review && !g.sheet && !g.picking && !g.confirmTable && !g.chatOpen && !g.review5 ? welcomeView(g) : ''}
   </div>`;
 }
 
@@ -338,7 +331,7 @@ function itemSheet(g) {
   const src = imgOf(item);
   const catName = g.menu.categories.find((c) => c.id === item.categoryId)?.name;
   return `<div class="qg-scrim" data-action="qg-close"></div><section class="qg-sheet" role="dialog" aria-label="${esc(item.name)}">
-    <div class="qg-sheet-hero" style="--c: var(--tile-${esc(item.color ?? 'olive')}, #0a7c55)">${src ? `<img src="${src}" alt="">` : `<span aria-hidden="true">${esc(itemEmoji(item, catName))}</span>`}</div>
+    <div class="qg-sheet-hero" style="--c: var(--tile-${esc(item.color ?? 'olive')}, #0a7c55)">${src ? `<img class="${item.imageV ? '' : 'is-cut'}" src="${src}" alt="">` : `<span aria-hidden="true">${esc(itemEmoji(item, catName))}</span>`}</div>
     <header><b>${esc(item.name)}</b><button class="qg-x" data-action="qg-close" aria-label="إغلاق">${icon('x', 'sm')}</button></header>
     ${item.variants.length > 1 ? `<h3>الحجم</h3><div class="qg-choices">${item.variants.map((x) => `<button class="${x.id === sh.variantId ? 'on' : ''}" data-action="qg-variant" data-id="${x.id}" ${x.soldOut ? 'disabled' : ''}>${esc(x.name || 'عادي')}<small>${x.soldOut ? 'نفد' : money(x.price)}</small></button>`).join('')}</div>` : ''}
     ${groups.map((gr) => `<h3>${esc(gr.name)}${gr.required ? ' <span class="qg-req">مطلوب</span>' : gr.selection === 'single' ? '' : ' <span class="muted">(اختياري)</span>'}</h3>
