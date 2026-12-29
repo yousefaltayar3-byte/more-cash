@@ -2305,3 +2305,9 @@ h1 { color: var(--heading); }
 .qm .qg-sec h2.qm-band .qm-band-art.is-round { width: 142px; height: 142px; }
 .qm-steam { bottom: 96px; left: 62px; }
 .qm-foot p svg, .qm-foot p .mark { width: 22px !important; height: 22px !important; }
+
+/* حسابات الطاولة: كل شخص ومبلغه (2026-12-29) */
+.tb-row { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 18px; } .tb-who { flex: 1; min-width: 0; display: grid; } .tb-who small { color: var(--muted); overflow-wrap: anywhere; }
+@media (max-width: 600px) { .tb-row { flex-wrap: wrap; } .tb-who { flex-basis: 60%; } .tb-row .btn { flex: 1; } }
+.lc-wait { display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; }
+.ft-n { position: absolute; top: -8px; inset-inline-start: -8px; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 999px; display: grid; place-items: center; background: var(--petrol-800, #053233); color: #fff; font: 700 .8rem/1 var(--font-body); font-style: normal; }

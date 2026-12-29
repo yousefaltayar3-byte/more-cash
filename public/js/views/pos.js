@@ -333,7 +333,7 @@ function ticketPane(s) {
     <div class="ticket-actions">
       <div class="row">
         <button class="btn" data-action="pos-discounts" ${cart.lines.length && ((can('pos.discount') && s.catalog.discounts.length) || !isBasic()) ? '' : 'disabled'}>${icon('tag', 'sm')} ${cart.coupon ? 'خصم · كوبون' : 'خصم'}</button>
-        ${s.settings.features.openTickets && can('pos.tickets') ? `<button class="btn" data-action="pos-save" ${cart.lines.length && !s.busy ? '' : 'disabled'}>${icon('save', 'sm')} ${cart.ticket ? 'تحديث' : 'حفظ'}</button>` : ''}
+        ${s.settings.features.openTickets && can('pos.tickets') && !cart.ticket?.group ? `<button class="btn" data-action="pos-save" ${cart.lines.length && !s.busy ? '' : 'disabled'}>${icon('save', 'sm')} ${cart.ticket ? 'تحديث' : 'حفظ'}</button>` : ''}
       </div>
       <button class="btn primary lg block charge" data-action="pos-charge" ${cart.lines.length && !s.busy ? '' : 'disabled'}>
         <span>دفع</span><span class="amount num">${money(t.total)}</span>
@@ -476,22 +476,37 @@ export const modals = {
 
   tickets(s) {
     const list = s.modal.list;
+    const groups = tableGroups(list ?? []);
+    // حسابات طاولة وحدة: كل شخص ومبلغه، ادفع حساب شخص، أو ادفع الكل سوه بفاتورة وحدة
+    const table = s.modal.table && groups.get(s.modal.table);
+    if (table) {
+      const name = tableName(s.modal.table, table);
+      const total = table.reduce((a, t) => a + t.displayTotal, 0);
+      return modalFrame({ title: name, sub: `${billsLabel(table.length)} على الطاولة`, cls: 'wide', body: `<div class="stack tb">
+        <div class="row"><button class="btn sm" data-action="table-back">${icon('arrow', 'sm')} كل الطاولات</button></div>
+        ${table.map((t) => `<div class="tb-row"><div class="tb-who"><b>${esc(personOf(t))}</b><small>${t.lines.map((l) => `${l.qty}× ${esc(variantLabel(l.variantId))}`).join('، ')}</small></div>
+          <b class="num">${money(t.displayTotal)}</b><button class="btn" data-action="ticket-open" data-id="${t.id}">افتح</button><button class="btn olive" data-action="ticket-open" data-id="${t.id}" data-pay="1">ادفع حسابه</button></div>`).join('')}
+        <button class="btn primary lg block charge" data-action="table-pay-all" data-id="${esc(s.modal.table)}"><span>ادفع الكل سوه</span><span class="amount num">${money(total)}</span></button>
+        <p class="muted small" style="margin:0">حتى لو واحد دفع عن الكل، كل شخص تنحسب له أختامه ونقاط مشروباته. الطاولة تفرغ لما يندفع آخر حساب.</p></div>` });
+    }
+    const shown = (list ?? []).filter((t) => { const g = groups.get(tableOf(t)); return !g || g.length === 1 || g[0] === t; });
     const rows = list === undefined ? '<p class="muted">جارٍ التحميل…</p>' : list.length ? `<div class="table-wrap"><table>
       <thead><tr><th>التذكرة</th><th>الأصناف</th><th>آخر تعديل</th><th class="num">الإجمالي</th><th></th></tr></thead><tbody>
-      ${list.map((t) => `<tr class="click" data-action="ticket-open" data-id="${t.id}"><td><b>${esc(t.name)}</b>${t.note ? `<div class="muted small">${esc(t.note)}</div>` : ''}</td>
+      ${shown.map((t) => { const g = groups.get(tableOf(t)); return g?.length > 1 ? `<tr class="click" data-action="table-bills" data-id="${esc(tableOf(t))}"><td><b>${esc(tableName(tableOf(t), g))}</b> <span class="pill olive">${billsLabel(g.length)}</span><div class="muted small">${g.map((x) => esc(personOf(x))).join('، ')}</div></td>
+        <td class="num">${g.reduce((a, x) => a + x.lines.reduce((b, l) => b + l.qty, 0), 0)}</td><td class="muted small">${esc(t.updatedBy ?? '')}</td><td class="num">${money(g.reduce((a, x) => a + x.displayTotal, 0))}</td><td></td></tr>` : `<tr class="click" data-action="ticket-open" data-id="${t.id}"><td><b>${esc(t.name)}</b>${t.note ? `<div class="muted small">${esc(t.note)}</div>` : ''}</td>
         <td class="num">${t.lines.reduce((a, l) => a + l.qty, 0)}</td><td class="muted small">${esc(t.updatedBy ?? '')}</td><td class="num">${money(t.displayTotal)}</td>
-        <td>${can('pos.void_saved') ? `<button class="icon-btn" data-action="ticket-delete" data-id="${t.id}" aria-label="حذف التذكرة">${icon('trash', 'sm')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`
+        <td>${can('pos.void_saved') ? `<button class="icon-btn" data-action="ticket-delete" data-id="${t.id}" aria-label="حذف التذكرة">${icon('trash', 'sm')}</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>`
       : `<div class="empty">${icon('ticket')}<p>لا توجد تذاكر محفوظة</p></div>`;
     // الخريطة: الطاولة المشغولة تُفتح تذكرتها بلمسة، أو «نقل طاولة»: المشغولة ثم الفارغة الجديدة
-    const occupied = new Map((list ?? []).filter((t) => t.tableId).map((t) => [t.tableId, t]));
+    const occupied = new Map([...groups].map(([id, g]) => [id, { ...g[0], displayTotal: g.reduce((a, t) => a + t.displayTotal, 0), count: g.length, groupId: id }]));
     const mv = s.modal.move;
     const moving = mv?.fromId ? list?.find((t) => t.id === mv.fromId) : null;
     if (mv && hasFloor(s) && list) {
-      const step = moving ? `اختر الطاولة الفارغة اللي انتقلوا لها من <b>${esc(moving.name)}</b>` : 'اختر الطاولة اللي تريد تنقل تذكرتها';
+      const step = moving ? `اختر الطاولة الفارغة اللي انتقلوا لها من <b>${esc(tableName(tableOf(moving), groups.get(tableOf(moving))))}</b>` : 'اختر الطاولة اللي تريد تنقل تذكرتها';
       return modalFrame({ title: 'نقل طاولة', cls: 'wide', body: `<div class="stack">
         <div class="move-step"><span class="n">${moving ? 2 : 1}</span><span>${step}</span><span class="spacer"></span>
           ${moving ? '<button class="btn sm" data-action="move-back">رجوع</button>' : ''}<button class="btn sm" data-action="move-cancel">إلغاء</button></div>
-        ${floorMap(floorTables(s), { mode: moving ? 'move-to' : 'move-from', occupied, current: moving?.tableId ?? null })}${floorLegend()}</div>` });
+        ${floorMap(floorTables(s), { mode: moving ? 'move-to' : 'move-from', occupied, current: moving ? tableOf(moving) : null })}${floorLegend()}</div>` });
     }
     const canMove = hasFloor(s) && occupied.size > 0 && occupied.size < floorTables(s).filter((t) => t.kind === 'table').length;
     const map = hasFloor(s) && list?.length ? `${canMove ? `<div class="row"><span class="spacer"></span><button class="btn sm" data-action="move-start">${icon('arrow', 'sm')} نقل طاولة</button></div>` : ''}${floorMap(floorTables(s), { mode: 'open', occupied })}${floorLegend()}` : '';
@@ -564,12 +579,42 @@ function doneView(m) {
     ${change ? `<div><div class="muted">الباقي للعميل</div><div class="change num">${money(change)}</div></div>` : `<p class="muted">${money(m.receipt.totals.total)}</p>`}
     ${m.receipt.pointsEarned ? `<span class="pill olive">${icon('star', 'sm')} +${m.receipt.pointsEarned} نقطة لـ ${esc(m.receipt.customerName)}</span>` : ''}
     ${m.receipt.stamps?.redeemed ? `<span class="pill ok">${icon('cup', 'sm')} استُخدم الكوب المجاني</span>` : ''}${m.receipt.stamps?.earned ? `<span class="pill olive">${icon('cup', 'sm')} +${m.receipt.stamps.earned} ختم لـ ${esc(m.receipt.customerName)}</span>` : ''}
+    ${(m.receipt.shares ?? []).filter((x) => x.stampsEarned || x.pointsEarned).map((x) => `<span class="pill olive">${icon('star', 'sm')} ${esc(x.name)}: ${[x.stampsEarned ? `+${x.stampsEarned} ختم` : '', x.pointsEarned ? `+${x.pointsEarned} نقطة` : ''].filter(Boolean).join(' · ')}</span>`).join('')}
     ${m.receipt.birthdayPoints ? `<span class="pill olive">${icon('star', 'sm')} هدية عيد الميلاد: +${m.receipt.birthdayPoints} نقطة</span>` : ''}
     ${m.pagerToken ? `<div class="pager-qr">${qrSvg(`${location.origin}/#/p/${m.pagerToken}`, { px: 132 })}
       <div><b>خلّ تلفونك هو البيجر</b><span>امسح الرمز وتابع طلبك #${m.receipt.number}. يوصلك تنبيه لما يجهز، بلا تطبيق.</span></div></div>` : ''}
     <div class="row" style="width:100%">${m.offline ? '' : `<button class="btn lg" style="flex:1" data-action="pay-print">${icon('print', 'sm')} طباعة</button><button class="btn lg" data-action="pay-print" data-k="a4" title="فاتورة A4">${icon('receipt', 'sm')} فاتورة</button>`}
       <button class="btn primary lg" style="flex:1.4" data-action="pay-new" autofocus>طلب جديد</button></div>
   </div></div>`;
+}
+
+// ---------------------------------------------------------------- حسابات الطاولة (2026-12-29): كل شخص بحسابه
+const billsLabel = (n) => (n === 2 ? 'حسابين' : `${n} ${n > 10 ? 'حساب' : 'حسابات'}`);
+const tableOf = (t) => t.tableId ?? t.forTableId ?? null;
+/** طاولة → حساباتها المفتوحة، وتذكرة الطاولة نفسها أولاً */
+function tableGroups(list) {
+  const m = new Map();
+  for (const t of list) if (tableOf(t)) m.set(tableOf(t), [...(m.get(tableOf(t)) ?? []), t]);
+  for (const g of m.values()) g.sort((a, b) => (b.tableId ? 1 : 0) - (a.tableId ? 1 : 0) || String(a.createdAt).localeCompare(String(b.createdAt)));
+  return m;
+}
+const tableName = (id, g) => floorTables().find((t) => t.id === id)?.name ?? g[0].name.split(' · ')[0];
+const personOf = (t) => t.guestName || (t.forTableId ? t.name.split(' · ').slice(1).join(' · ') : '') || (t.note?.startsWith('QR') ? 'زبون من التلفون' : 'حساب الطاولة');
+function variantLabel(id) {
+  const item = state.catalog.items.find((i) => i.variants.some((v) => v.id === id));
+  return item ? [item.name, item.variants.find((v) => v.id === id).name].filter(Boolean).join(' ') : 'صنف محذوف';
+}
+/** أسطر تذكرة محفوظة إلى سطور سلة */
+function ticketLines(t) {
+  const lines = [];
+  let missing = 0;
+  for (const l of t.lines) {
+    const item = state.catalog.items.find((i) => i.variants.some((v) => v.id === l.variantId));
+    if (!item) { missing += 1; continue; }
+    lines.push(cartLineFrom({ item, variant: item.variants.find((v) => v.id === l.variantId), optionIds: l.modifierOptionIds, qty: l.qty, note: l.note, discountIds: l.discountIds, sentQty: l.sentQty ?? 0 }));
+  }
+  if (missing) toast(`${missing} صنف لم يعد متوفراً وأُزيل من التذكرة`, 'bad');
+  return lines;
 }
 
 // ---------------------------------------------------------------- الإجراءات
@@ -595,7 +640,7 @@ function notAvailable(name, left) {
 
 function addToCart(line) {
   const cart = state.pos.cart;
-  const same = cart.lines.find((l) => l.variantId === line.variantId && !l.note && !line.note && !l.discountIds.length
+  const same = cart.lines.find((l) => !l.tk && l.variantId === line.variantId && !l.note && !line.note && !l.discountIds.length
     && l.modifiers.map((m) => m.id).sort().join() === line.modifiers.map((m) => m.id).sort().join());
   if (same) { same.qty += line.qty; return same.key; }
   cart.lines.push(line);
@@ -742,7 +787,7 @@ on({
     state.modal = null;
     toast(`أُضيف ${c.name}`, 'ok');
   }),
-  'customer-remove': () => { state.pos.cart.customer = null; state.pos.cart.pointsRedeemed = 0; state.pos.cart.stampRedeem = false; render(); },
+  'customer-remove': () => { state.pos.cart.customer = null; if (state.pos.cart.ticket) state.pos.cart.ticket.customerId = null; state.pos.cart.pointsRedeemed = 0; state.pos.cart.stampRedeem = false; render(); },
   'stamp-use': () => { const cart = state.pos.cart; cart.stampRedeem = !cart.stampRedeem; cart.pointsRedeemed = 0; render(); },
   'customer-usual': (el) => {
     const u = state.pos.cart.customer?.usual?.[Number(el.dataset.i)];
@@ -842,8 +887,10 @@ on({
     m.move = null;
     // التذكرة مفتوحة على شاشة البيع: تأخذ الاسم والطاولة والنسخة الجديدة
     const ct = state.pos.cart.ticket;
-    if (ct?.id === moved.id) Object.assign(ct, { name: moved.name, tableId: moved.tableId, version: moved.version });
-    toast(`انتقلت ${from.name} إلى ${moved.name}`, 'ok');
+    m.list = await get('/api/tickets');
+    const now = m.list.find((t) => t.id === ct?.id);
+    if (now) Object.assign(ct, { name: now.name, tableId: now.tableId ?? null, version: now.version });
+    toast(`انتقلت ${from.name.split(' · ')[0]} إلى ${moved.name.split(' · ')[0]}`, 'ok');
   }),
   'ticket-name': (el) => { document.getElementById('ticket-name').value = el.dataset.name; },
   'ticket-save': (_el, _e, data) => {
@@ -852,19 +899,27 @@ on({
   },
   'ticket-open': (el) => {
     const t = state.modal.list.find((x) => x.id === el.dataset.id);
-    const lines = [];
-    let missing = 0;
-    for (const l of t.lines) {
-      const item = state.catalog.items.find((i) => i.variants.some((v) => v.id === l.variantId));
-      if (!item) { missing += 1; continue; }
-      const variant = item.variants.find((v) => v.id === l.variantId);
-      lines.push(cartLineFrom({ item, variant, optionIds: l.modifierOptionIds, qty: l.qty, note: l.note, discountIds: l.discountIds, sentQty: l.sentQty ?? 0 }));
-    }
+    const lines = ticketLines(t);
     state.pos.cart = { lines, discountIds: t.discountIds, customer: null, pointsRedeemed: 0, diningOption: t.diningOption ?? state.settings.diningOptions[0].id,
-      ticket: { id: t.id, version: t.version, name: t.name, note: t.note, tableId: t.tableId ?? null } };
-    if (t.customerId) get(`/api/customers/${t.customerId}`).then((c) => { setCustomer(c); render(); }).catch(() => {});
-    if (missing) toast(`${missing} صنف لم يعد متوفراً وأُزيل من التذكرة`, 'bad');
+      ticket: { id: t.id, version: t.version, name: t.name, note: t.note, tableId: t.tableId ?? null, customerId: t.customerId ?? null } };
+    const cart = state.pos.cart;
     closeModal();
+    // خصم المستوى والأختام يدخلون بالمبلغ: «ادفع حسابه» يفتح الدفع بعد ما يوصل العميل
+    const ready = t.customerId ? get(`/api/customers/${t.customerId}`).then((c) => { if (state.pos.cart === cart) { setCustomer(c); render(); } }).catch(() => {}) : Promise.resolve();
+    if (el.dataset.pay) return ready.then(() => { if (state.pos.cart === cart && !state.modal && cart.lines.length) openPay(); });
+  },
+  'table-bills': (el) => { state.modal.table = el.dataset.id; render(); },
+  'table-back': () => { state.modal.table = null; render(); },
+  'table-pay-all': (el) => {
+    const g = tableGroups(state.modal.list).get(el.dataset.id);
+    if (!g) return;
+    // خصم النسبة على حساب شخص يبقى على أسطره هو؛ خصم المبلغ يبقى على الفاتورة
+    const pctIds = (t) => t.discountIds.filter((id) => discountById(id)?.type === 'percent');
+    const lines = g.flatMap((t) => ticketLines(t).map((l) => ({ ...l, tk: t.id, discountIds: [...new Set([...l.discountIds, ...pctIds(t)])] })));
+    state.pos.cart = { ...emptyCart(), lines, discountIds: [...new Set(g.flatMap((t) => t.discountIds.filter((id) => !pctIds(t).includes(id))))], diningOption: g[0].diningOption ?? state.settings.diningOptions[0].id,
+      ticket: { id: null, name: tableName(el.dataset.id, g), tableId: el.dataset.id, group: g.map((t) => ({ id: t.id, version: t.version })) } };
+    closeModal();
+    if (lines.length) openPay();
   },
   'ticket-delete': (el) => busy(async () => {
     if (state.modal.confirmDelete !== el.dataset.id) { state.modal.confirmDelete = el.dataset.id; toast('اضغط مرة أخرى لتأكيد حذف التذكرة'); return; }
@@ -877,12 +932,7 @@ on({
   'low-dismiss': () => { state.pos.lowDismissed = lowKey(state.catalog.lowStock ?? []); render(); },
 
   // ---- الدفع
-  'pos-charge': () => {
-    let total;
-    try { total = cartTotals().total; } catch (e) { fail(e); return; }
-    const cash = state.settings.paymentTypes.find((p) => p.active && p.kind === 'cash');
-    openModal({ type: 'pay', stage: 'pay', total, payments: [], typeId: cash?.id, amountText: String(total), clientId: uid() });
-  },
+  'pos-charge': () => openPay(),
   'pay-type': (el) => {
     const m = state.modal;
     m.typeId = el.dataset.id;
@@ -922,12 +972,13 @@ on({
     const cart = state.pos.cart;
     const body = {
       clientId: m.clientId,
-      lines: cart.lines.map((l) => ({ variantId: l.variantId, qty: l.qty, modifierOptionIds: l.modifiers.map((x) => x.id), note: l.note || null, discountIds: l.discountIds, ...(l.sentQty ? { sentQty: Math.min(l.sentQty, l.qty) } : {}) })),
+      lines: cart.lines.map((l) => ({ variantId: l.variantId, qty: l.qty, modifierOptionIds: l.modifiers.map((x) => x.id), note: l.note || null, discountIds: l.discountIds, ...(l.sentQty ? { sentQty: Math.min(l.sentQty, l.qty) } : {}), ...(l.tk ? { ticketId: l.tk } : {}) })),
       discountIds: cart.discountIds, customerId: cart.customer?.id ?? null, pointsRedeemed: cart.pointsRedeemed,
       ...(cart.coupon ? { couponCode: cart.coupon.code } : {}),
       ...(cartTier(cart) ? { tierId: cartTier(cart).id } : {}),
       ...(cartStamp(cart)?.use ? { stampRedeem: true } : {}),
       diningOption: cart.diningOption, ticketId: cart.ticket?.id ?? null, ticketName: cart.ticket?.name ?? null,
+      ...(cart.ticket ? { tickets: cart.ticket.group ?? [{ id: cart.ticket.id, version: cart.ticket.version }] } : {}),
       clientTotal: m.total, payments: payments.map((p) => ({ typeId: p.typeId, amount: p.amount, tendered: p.tendered })),
     };
     let r;
@@ -941,7 +992,7 @@ on({
       const change = payments.reduce((a, p) => a + Math.max(0, (p.tendered ?? p.amount) - p.amount), 0);
       queueSale(body, { total: m.total, lines: cart.lines.reduce((a, l) => a + l.qty, 0), employee: state.employee?.name ?? '' });
       state.modal = { type: 'pay', stage: 'done', offline: true, receipt: { number: null, totals: { total: m.total }, payments: [{ change }], pointsEarned: 0 } };
-      if (cart.ticket) state.ticketsCount = Math.max(0, state.ticketsCount - 1);
+      if (cart.ticket) state.ticketsCount = Math.max(0, state.ticketsCount - (cart.ticket.group?.length ?? 1));
       state.pos.cart = emptyCart();
       return;
     }
@@ -954,13 +1005,20 @@ on({
       const done = state.modal;
       post(`/api/pos/pager/${r.receipt.id}`, {}).then((x) => { if (state.modal === done) { done.pagerToken = x.token; render(); } }).catch(() => {});
     }
-    if (cart.ticket) state.ticketsCount = Math.max(0, state.ticketsCount - 1);
+    if (cart.ticket) state.ticketsCount = Math.max(0, state.ticketsCount - (cart.ticket.group?.length ?? 1));
     state.pos.cart = emptyCart();
     refreshAvailability();
   }),
   'pay-print': (el) => printReceipt(state.modal.receipt, { paper: el.dataset.k || undefined }),
   'pay-new': () => closeModal(),
 });
+
+function openPay() {
+  let total;
+  try { total = cartTotals().total; } catch (e) { fail(e); return; }
+  const cash = state.settings.paymentTypes.find((p) => p.active && p.kind === 'cash');
+  openModal({ type: 'pay', stage: 'pay', total, payments: [], typeId: cash?.id, amountText: String(total), clientId: uid() });
+}
 
 const WALLET = { id: 'wallet', name: 'المحفظة', kind: 'wallet' };
 
@@ -990,7 +1048,7 @@ async function saveTicket(data) {
     const body = {
       id: cart.ticket?.id, version: cart.ticket?.version, name: data.name, note: data.note || null, tableId: data.tableId || null,
       lines: cart.lines.map((l) => ({ variantId: l.variantId, qty: l.qty, modifierOptionIds: l.modifiers.map((x) => x.id), discountIds: l.discountIds, note: l.note || null, ...(l.sentQty ? { sentQty: Math.min(l.sentQty, l.qty) } : {}) })),
-      discountIds: cart.discountIds, customerId: cart.customer?.id ?? null, diningOption: cart.diningOption, displayTotal: cartTotals().total,
+      discountIds: cart.discountIds, customerId: cart.customer?.id ?? cart.ticket?.customerId ?? null, diningOption: cart.diningOption, displayTotal: cartTotals().total,
     };
     await post('/api/tickets', body);
     if (!cart.ticket) state.ticketsCount += 1;

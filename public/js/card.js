@@ -29,7 +29,7 @@ export const CARD_CSS = `
 .lcf-sum{flex:none;text-align:end}.lcf-sum b{display:block;text-align:left;font:500 1.95em/1.15 "Readex Pro","IBM Plex Sans Arabic",sans-serif;font-variant-numeric:tabular-nums}
 .lcf-logo{width:2.9em;height:2.9em;flex:none;object-fit:contain;border-radius:.75em;background:#fbf6ea;padding:.2em}.lcf-mark{flex:none;color:#fbf6ea;display:block}.lcf-mark svg{display:block;width:2.6em;height:2.6em}
 .lcf-dots{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:.42em;margin-top:.85em}.lcf-dots.few{grid-template-columns:repeat(var(--n),minmax(0,2.75em));justify-content:space-between}
-.lcf-dots i{aspect-ratio:1;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--tint) 48%,transparent);display:grid;place-items:center}.lcf-dots i.on{background:var(--tint);border-color:var(--tint);color:var(--c2)}.lcf-dots i svg{width:50%;height:50%;min-width:0}
+.lcf-dots i{aspect-ratio:1;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--tint) 48%,transparent);display:grid;place-items:center}.lcf-dots i.on{background:var(--tint);border-color:var(--tint);color:var(--c2)}.lcf-dots i.wait{border-style:dashed;border-color:var(--tint);color:var(--tint)}.lcf-dots i svg{width:50%;height:50%;min-width:0}
 .lcf-back{transform:rotateY(180deg);flex-direction:row;align-items:center;gap:1.4em;background:#ece4d3;color:#2f3a35;box-shadow:0 1.5em 2.6em -1.3em rgb(20 30 30/.5),inset 0 0 0 .18em color-mix(in srgb,var(--c1) 45%,transparent)}
 .lcf-say{flex:1;min-width:0}.lcf-say b{display:block;word-spacing:.2em;font:600 1.3em/1.5 "Reem Kufi","Readex Pro",sans-serif}.lcf-say span{font-size:.88em;color:#5f665c}
 .lcf-qr{flex:none;background:#fbf8f0;border-radius:.9em;padding:.35em .35em .6em;text-align:center}.lcf-qr svg{display:block;width:9.4em;height:9.4em}.lcf-qr b{display:block;font:600 .95em/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;color:var(--c2)}
@@ -51,12 +51,13 @@ export function cardFaces(c, { mark = null } = {}) {
   const st = c.stamps;
   const have = st ? Math.min(st.have, st.need) : 0;
   const sum = c.loyalty ? ['نقاطك', c.points.toLocaleString('en-US')] : st ? ['أختام', `${have}/${st.need}`] : ['رصيد محفظتك', money(c.wallet ?? 0, { symbol: false })];
+  const wait = st ? Math.min(st.have + (st.waiting ?? 0), st.need) : 0;
   const cols = st ? (st.need <= 10 ? st.need : Math.ceil(st.need / 2)) : 0;
   return `<div class="lcf-face lcf-front ${cls}">${ART}
       <div class="lcf-row"><div><span class="lcf-k">${c.tier ? `بطاقة عضوية · ${esc(c.tier.name)}` : 'بطاقة عضوية'}</span><b class="lcf-shop">${esc(c.shop)}</b></div>${shopLogo(c.logo, 'lcf-logo', `<span class="lcf-mark">${mark ?? icon('bean')}</span>`)}</div>
       <div class="lcf-row end"><div><b class="lcf-name">${esc(c.name)}</b>${c.cardNo ? `<span class="lcf-no" dir="ltr">${cardNo(c.cardNo, ' · ')}</span>` : ''}</div>
         <div class="lcf-sum"><span class="lcf-k">${sum[0]}</span><b dir="ltr">${sum[1]}</b></div></div>
-      ${st ? `<div class="lcf-dots ${cols < 8 ? 'few' : ''}" style="--n:${cols}" role="img" aria-label="${have} من ${st.need} أختام">${Array.from({ length: st.need }, (_, i) => (i < have ? `<i class="on">${icon('cup', 'sm')}</i>` : '<i></i>')).join('')}</div>` : ''}
+      ${st ? `<div class="lcf-dots ${cols < 8 ? 'few' : ''}" style="--n:${cols}" role="img" aria-label="${have} من ${st.need} أختام">${Array.from({ length: st.need }, (_, i) => (i < have ? `<i class="on">${icon('cup', 'sm')}</i>` : i < wait ? `<i class="wait">${icon('cup', 'sm')}</i>` : '<i></i>')).join('')}</div>` : ''}
     </div>${c.cardNo ? `<div class="lcf-face lcf-back ${cls}" aria-hidden="true"><div class="lcf-say"><b>ورّيها للكاشير</b><span>يمسح الرمز، أو گله الرقم اللي تحته.</span></div>
       <div class="lcf-qr">${qrSvg(c.cardNo, { px: 160, dark: '#1d2a27', light: '#fbf8f0' })}<b dir="ltr">${cardNo(c.cardNo, '-')}</b></div></div>` : ''}`;
 }
@@ -77,6 +78,7 @@ export function loyaltyCard(c, { compact = false } = {}) {
   const rows = [];
   if (st?.free) rows.push(`<div class="lc-reward free">${icon('cup', 'sm')}<div><b>${esc(st.label)}ك المجاني جاهز!</b><span>كول للكاشير «أريد ${esc(st.label)}ي المجاني».</span></div></div>`);
   else if (st) rows.push(`<p class="lc-line">باقي <b>${st.need - st.have}</b> ${st.need - st.have === 1 || st.need - st.have > 10 ? 'ختم' : 'أختام'} وتاخذ ${esc(st.label)} مجاناً</p>`);
+  if (st?.waiting) rows.push(`<p class="lc-line lc-wait">${icon('clock', 'sm')} <b>+${st.waiting}</b> ${st.waiting > 2 && st.waiting < 11 ? 'أختام' : 'ختم'} من طلبك الحالي، ${st.waiting > 1 ? 'تنختم' : 'ينختم'} أول ما تدفع</p>`);
   const perk = c.tier?.discountBp ? `خصم ${pct(c.tier.discountBp)} على كل فاتورة` : c.tier?.bonusBp ? `نقاطك +${pct(c.tier.bonusBp)} بكل طلب` : '';
   if (c.loyalty && c.points > 0) rows.push(`<p class="lc-line">نقاطك = خصم <b>${money(c.points)}</b>${perk ? ` · ${perk}` : ''}</p>`);
   if (c.next) {

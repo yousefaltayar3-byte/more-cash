@@ -21,7 +21,7 @@ export function floorMap(tables, { mode, occupied = new Map(), selected = null, 
     const isCurrent = current && t.id === current;
     const cls = ['ft', t.kind, t.shape, tk ? 'busy' : '', selected === t.id ? 'sel' : '', isCurrent ? 'cur' : ''].join(' ');
     const style = `left:${t.x / 10}%;top:${(t.y / FLOOR_H) * 100}%;width:${t.w / 10}%;height:${(t.h / FLOOR_H) * 100}%`;
-    const label = `<b>${esc(t.name)}</b>${t.kind === 'table' ? `<small>${tk ? money(tk.displayTotal) : t.seats ? `${t.seats} مقاعد` : 'فارغة'}</small>` : ''}`;
+    const label = `<b>${esc(t.name)}</b>${t.kind === 'table' ? `<small>${tk ? money(tk.displayTotal) : t.seats ? `${t.seats} مقاعد` : 'فارغة'}</small>${tk?.count > 1 ? `<i class="ft-n" title="${tk.count} حسابات على الطاولة">${tk.count}</i>` : ''}` : ''}`;
     if (mode === 'edit') {
       return `<div class="${cls}" style="${style}" data-floor-edit="${esc(t.id)}" role="button" tabindex="0" aria-label="${esc(t.name)}">${label}
         ${selected === t.id ? '<span class="ft-resize" data-floor-resize aria-hidden="true"></span>' : ''}</div>`;
@@ -29,8 +29,9 @@ export function floorMap(tables, { mode, occupied = new Map(), selected = null, 
     if (t.kind !== 'table') return `<div class="${cls}" style="${style}" aria-hidden="true">${label}</div>`;
     // الاختيار: الطاولة الفارغة (أو طاولة التذكرة الحالية) تُختار؛ الفتح: المشغولة تُفتح؛ النقل: المشغولة ثم الفارغة
     const enabled = mode === 'pick' ? !tk || isCurrent : mode === 'move-to' ? !tk : !!tk;
-    const action = { pick: 'floor-pick', open: 'ticket-open', 'move-from': 'move-from', 'move-to': 'move-to' }[mode];
-    const dataId = mode === 'pick' || mode === 'move-to' ? t.id : tk?.id ?? '';
+    const bills = mode === 'open' && tk?.count > 1;
+    const action = bills ? 'table-bills' : { pick: 'floor-pick', open: 'ticket-open', 'move-from': 'move-from', 'move-to': 'move-to' }[mode];
+    const dataId = mode === 'pick' || mode === 'move-to' ? t.id : bills ? tk.groupId : tk?.id ?? '';
     return `<button type="button" class="${cls}" style="${style}" ${enabled ? `data-action="${action}" data-id="${esc(dataId)}"` : 'disabled'}
       aria-label="${esc(t.name)}${tk ? ` — مشغولة ${money(tk.displayTotal)}` : ' — فارغة'}">${label}</button>`;
   }).join('');

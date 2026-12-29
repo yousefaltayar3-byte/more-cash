@@ -441,3 +441,95 @@ test('طاولة عليها حساب مفتوح لغيره: الزبون يأك�
   assert.equal((await db.collection('tickets').findOne({ _id: tableTicket._id })).lines.length, 2);
   assert.equal((await send('g-fourth', { bill: 'weird' })).body.error, 'QR_TABLE_BUSY');
 });
+
+test('طاولة وحدة وحساب لكل شخص: ما يختلطون، ادفع حساب شخص أو الكل، وكل واحد أختامه له', async () => {
+  const { db, call, ok } = await setup();
+  await ok('pos', 'PUT', '/api/admin/settings', { features: { kds: true, openTickets: true, qr: true } });
+  const t1 = (await ok('pos', 'GET', '/api/admin/qr-links')).find((l) => l.tableId === 't1').token;
+  const water = (await call('g', 'GET', '/api/qr/menu', null, { t: t1 })).body.items.find((i) => i.name === 'ماء').variants[0];
+  const send = (g, extra = {}) => call(g, 'POST', '/api/qr/order', { t: t1, guestId: g, clientId: crypto.randomUUID(), lines: [{ variantId: water.id, qty: 1 }], ...extra }, null, CAFE);
+  const accept = async (id) => ok('pos', 'POST', `/api/pos/qr/${id}/accept`);
+
+
+  const col = (n) => db.collection(n);
+  await ok('pos', 'PUT', '/api/admin/settings', { loyalty: { enabled: true, rateBp: 1000, welcomePoints: 0, stamps: { enabled: true, need: 6, categoryIds: [], label: 'كوب' } } });
+  await ok('pos', 'POST', '/api/shifts/open', { clientId: crypto.randomUUID(), startingCash: 50000 });
+  const cust = (g) => col('customers').findOne({ guestKey: g });
+  const card = async (g) => (await call(g, 'GET', '/api/qr/me', null, { t: t1, g })).body.card;
+  // شخصان يرسلان قبل ما ينقبل أي طلب: القبول يفصل حساباتهم (كانت تختلط)
+  const a = (await send('p-ali', { name: 'علي', lines: [{ variantId: water.id, qty: 2 }] })).body;
+  const b = (await send('p-zaid', { name: 'زيد' })).body;
+  await accept(a.id); await accept(b.id);
+  let list = await ok('pos', 'GET', '/api/tickets');
+  assert.deepEqual(list.map((x) => [x.name, x.tableId ?? null, x.forTableId ?? null, x.guestName]).sort(), [['طاولة 1', 't1', null, 'علي'], ['طاولة 1 · زيد', null, 't1', 'زيد']].sort());
+  // البطاقة تبين أختام الطلب الحالي قبل الدفع، وما تنحسب بعد
+  assert.deepEqual([(await card('p-ali')).stamps.have, (await card('p-ali')).stamps.waiting], [0, 2]);
+  assert.equal((await card('p-zaid')).stamps.waiting, 1);
+
+  // النقل ياخذ كل الحسابات، والطاولة اللي عليها حساب شخص ما تنقبل
+  const main = list.find((x) => x.tableId);
+  await ok('pos', 'POST', `/api/tickets/${main.id}/move`, { tableId: 't2' });
+  list = await ok('pos', 'GET', '/api/tickets');
+  assert.deepEqual(list.map((x) => x.name).sort(), ['طاولة 2', 'طاولة 2 · زيد'].sort());
+  await ok('pos', 'POST', `/api/tickets/${list.find((x) => x.forTableId).id}/move`, { tableId: 't1' });
+  list = await ok('pos', 'GET', '/api/tickets');
+
+  const pay = (tks, extra = {}) => {
+    const lines = tks.flatMap((x) => x.lines.map((l) => ({ ...l, ticketId: x.id })));
+    const total = lines.reduce((s, l) => s + l.qty * water.price, 0);
+    return call('pos', 'POST', '/api/sales', { clientId: crypto.randomUUID(), diningOption: 'dine_in', ticketId: tks.length === 1 ? tks[0].id : null, ticketName: 'طاولة 1', tickets: tks.map((x) => ({ id: x.id, version: x.version })), lines, clientTotal: total, payments: [{ typeId: 'cash', amount: total, tendered: total }], ...extra });
+  };
+  // طلب جديد انضاف بعد ما الكاشير فتح الحساب: الدفع يوقف بدل ما يضيع المشروب
+  const stale = list;
+  await accept((await send('p-zaid')).body.id);
+  assert.equal((await pay(stale)).body.error, 'TICKET_CHANGED');
+  list = await ok('pos', 'GET', '/api/tickets');
+  assert.equal(list.length, 2);
+
+  // ادفع الكل سوه: فاتورة وحدة، وكل واحد أختامه ونقاطه وصرفه
+  const all = await pay(list);
+  assert.equal(all.status, 200, JSON.stringify(all.body));
+  const r = all.body.receipt;
+  assert.equal(r.totals.total, water.price * 4);
+  assert.equal(r.customerId, null);
+  assert.equal((await ok('pos', 'GET', '/api/tickets')).length, 0, 'الطاولة فرغت');
+  const state = async (g) => { const c = await cust(g); return [c.stamps ?? 0, c.points, c.totalSpent, c.visits]; };
+  const pts = (n) => Math.floor((n * water.price) / 10);
+  assert.deepEqual(await state('p-ali'), [2, pts(2), 2 * water.price, 1]);
+  assert.deepEqual(await state('p-zaid'), [2, pts(2), 2 * water.price, 1]);
+  assert.equal((await card('p-ali')).stamps.waiting, undefined);
+  assert.equal((await pay(list)).body.error, 'TICKET_CHANGED', 'ما يندفع مرتين');
+
+  // استرجاع مشروب زيد: ينعكس من زيد بس، ثم استرجاع الباقي يصفّر الكل والدفتر مطابق
+  const zi = r.lines.findIndex((l) => l.cid === undefined ? false : l.cid === r.shares.find((x) => x.name === 'زيد').customerId);
+  await ok('pos', 'POST', `/api/receipts/${r.id}/refund`, { clientId: crypto.randomUUID(), reason: 'غلط', lines: [{ index: zi, qty: 1 }] });
+  assert.deepEqual((await state('p-ali')).slice(0, 3), [2, pts(2), 2 * water.price]);
+  assert.deepEqual((await state('p-zaid')).slice(0, 3), [1, pts(1), water.price]);
+  await ok('pos', 'POST', `/api/receipts/${r.id}/refund`, { clientId: crypto.randomUUID(), reason: 'غلط', lines: r.lines.map((l, index) => ({ index, qty: index === zi ? l.qty - 1 : l.qty })).filter((l) => l.qty) });
+  for (const g of ['p-ali', 'p-zaid']) {
+    assert.deepEqual((await state(g)).slice(0, 3), [0, 0, 0]);
+    const c = await cust(g);
+    for (const [k, f] of [['stamp_moves', 'stamps'], ['point_moves', 'points']]) assert.equal((await col(k).find({ customerId: c._id }).toArray()).reduce((s, m) => s + m.delta, 0), c[f] ?? 0, `${k} = الرصيد`);
+  }
+
+  // ادفع حساب شخص: علي يدفع ويطلع، وزيد يبقى، والطاولة تبقى مشغولة على الثالث
+  await accept((await send('p-ali')).body.id);
+  await accept((await send('p-zaid', { bill: 'separate' })).body.id);
+  list = await ok('pos', 'GET', '/api/tickets');
+  assert.equal((await pay([list.find((x) => x.tableId)])).status, 200);
+  assert.equal((await cust('p-ali')).stamps, 1);
+  assert.deepEqual((await ok('pos', 'GET', '/api/tickets')).map((x) => x.forTableId), ['t1']);
+  assert.equal((await send('p-new', { name: 'سارة' })).body.error, 'QR_TABLE_BUSY');
+  assert.equal((await send('p-zaid')).status, 200, 'زيد يكمل على حسابه');
+
+  // زبون من ضمنهم يدفع عن الكل: أسطره له كصاحب الفاتورة، وأسطر غيره لأصحابها
+  await accept((await send('p-new', { name: 'سارة', bill: 'separate' })).body.id);
+  list = await ok('pos', 'GET', '/api/tickets');
+  const sara = await cust('p-new');
+  const z0 = (await cust('p-zaid')).stamps ?? 0;
+  const paid = await pay(list, { customerId: sara._id });
+  assert.equal(paid.status, 200, JSON.stringify(paid.body));
+  assert.deepEqual([paid.body.receipt.stamps.earned, paid.body.receipt.shares.length], [1, 1]);
+  assert.equal((await cust('p-new')).stamps, 1);
+  assert.ok((await cust('p-zaid')).stamps > z0);
+});

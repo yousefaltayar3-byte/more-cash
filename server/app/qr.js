@@ -82,13 +82,14 @@ export function createQr(ctx) {
     if (tableId === 'takeaway' || !guestId) return { busy: false };
     const sep = await C('tickets').findOne({ qrGuest: guestId, forTableId: tableId }, { projection: { _id: 1 } });
     if (sep) return { busy: false, separate: true };
-    const t = await C('tickets').findOne({ tableId }, { projection: { _id: 1 } });
-    if (!t) return { busy: false };
-    const mine = await C('qr_orders').findOne({ guestId, ticketId: t._id }, { projection: { _id: 1 } });
+    // كل حسابات الطاولة: تذكرتها (tableId) وحسابات الأشخاص عليها (forTableId)؛ تبقى مشغولة لحد ما يندفع آخر حساب
+    const open = await C('tickets').find({ $or: [{ tableId }, { forTableId: tableId }] }).project({ _id: 1 }).toArray();
+    if (!open.length) return { busy: false };
+    const mine = await C('qr_orders').findOne({ guestId, ticketId: { $in: open.map((t) => t._id) } }, { projection: { _id: 1 } });
     return { busy: !mine };
   }
   async function busyTables(guestId) {
-    const ids = (await C('tickets').find({ tableId: { $ne: null } }).project({ tableId: 1 }).toArray()).map((t) => t.tableId).filter(Boolean);
+    const ids = new Set((await C('tickets').find({}).project({ tableId: 1, forTableId: 1 }).toArray()).map((t) => t.tableId ?? t.forTableId).filter(Boolean));
     const out = new Set();
     for (const id of ids) if ((await tableBill(id, guestId)).busy) out.add(id);
     return out;
@@ -204,12 +205,14 @@ export function createQr(ctx) {
     const rows = await C('qr_orders').find({ guestId: checkId(guestId, 'guestId'), createdAt: { $gte: since } }).sort({ createdAt: -1 }).limit(10).toArray();
     // تذكرة الطلب انسدّت (انباعت أو انحذفت): الزبون ما عاد على الطاولة، وهاتفه يعرف. نُقلت لطاولة ثانية: اسمها الجديد
     const ids = [...new Set(rows.map((o) => o.ticketId).filter(Boolean))];
-    const open = new Map((ids.length ? await C('tickets').find({ _id: { $in: ids } }).project({ name: 1, tableId: 1 }).toArray() : []).map((t) => [t._id, t]));
+    const open = new Map((ids.length ? await C('tickets').find({ _id: { $in: ids } }).project({ name: 1, tableId: 1, forTableId: 1 }).toArray() : []).map((t) => [t._id, t]));
+    const names = new Map(((await getSettings(db)).floor?.tables ?? []).map((t) => [t.id, t.name]));
     return rows.map((o) => {
       const { ticketId, ...v } = view(o);
       if (o.status !== 'accepted' || !ticketId) return v;
       const t = open.get(o.ticketId);
-      return { ...v, closed: !t, ...(t && t.name !== o.tableName ? { tableName: t.name } : {}) };
+      const at = t && (names.get(t.tableId ?? t.forTableId) ?? t.name);
+      return { ...v, closed: !t, ...(at && at !== o.tableName ? { tableName: at } : {}) };
     });
   }
 
@@ -289,8 +292,9 @@ export function createQr(ctx) {
         diningOption: dine.id, displayTotal: o.total, version: 1, createdAt: now(), updatedAt: now(), updatedBy: actor.name, employeeId: actor.id, employeeName: actor.name });
       return tid;
     }
-    // حساب منفصل على طاولة عليها حساب غيره: تذكرة بلا tableId (ما تتصادم ويّا تذكرة الطاولة) باسم «طاولة 2 · الاسم»، وطلباته الجاية تنضاف لها
-    if (o.separate) {
+    // كل شخص بحسابه (2026-12-29): حساب مفتوح لغيره على الطاولة = تذكرة بلا tableId (ما تتصادم ويّا تذكرة الطاولة) باسم «طاولة 2 · الاسم»،
+    // وطلباته الجاية تنضاف لها. الفحص هنا وقت القبول، مو بس وقت الإرسال: شخصان يطلبان قبل ما ينقبل أول واحد كان حسابهم يختلط بلا ما يدري أحد
+    const separate = async () => {
       const own = await C('tickets').findOne({ qrGuest: o.guestId, forTableId: o.tableId });
       if (own) {
         await C('tickets').updateOne({ _id: own._id }, { $push: { lines: { $each: lines } }, $inc: { version: 1, displayTotal: o.total }, $set: { updatedAt: now(), updatedBy: actor.name } });
@@ -299,10 +303,12 @@ export function createQr(ctx) {
       const dine = settings.diningOptions.find((d) => d.id === 'dine_in') ?? settings.diningOptions[0];
       const tid = newId();
       await C('tickets').insertOne({ _id: tid, name: `${o.tableName} · ${o.guestName ?? `Q${o.number}`}`.slice(0, 40), note: `QR حساب منفصل #Q${o.number}`, lines, discountIds: [], customerId: o.customerId ?? null,
-        qrGuest: o.guestId, forTableId: o.tableId, diningOption: dine.id, displayTotal: o.total, version: 1, createdAt: now(), updatedAt: now(), updatedBy: actor.name, employeeId: actor.id, employeeName: actor.name });
+        qrGuest: o.guestId, guestName: o.guestName ?? null, forTableId: o.tableId, diningOption: dine.id, displayTotal: o.total, version: 1, createdAt: now(), updatedAt: now(), updatedBy: actor.name, employeeId: actor.id, employeeName: actor.name });
       return tid;
-    }
+    };
+    if (o.separate || (await C('tickets').findOne({ qrGuest: o.guestId, forTableId: o.tableId }, { projection: { _id: 1 } }))) return separate();
     for (let attempt = 0; attempt < 3; attempt++) {
+      if ((await tableBill(o.tableId, o.guestId)).busy) return separate();
       const t = await C('tickets').findOne({ tableId: o.tableId });
       if (t) {
         // التذكرة بلا عميل: تأخذ عميل أول طلب QR عليها (نقاط الفاتورة له)
@@ -316,7 +322,7 @@ export function createQr(ctx) {
       const dine = settings.diningOptions.find((d) => d.id === 'dine_in') ?? settings.diningOptions[0];
       const tid = newId();
       try {
-        await C('tickets').insertOne({ _id: tid, name: o.tableName, tableId: o.tableId, note: o.guestName ? `QR: ${o.guestName}` : 'QR', lines, discountIds: [], customerId: o.customerId ?? null,
+        await C('tickets').insertOne({ _id: tid, name: o.tableName, tableId: o.tableId, guestName: o.guestName ?? null, note: o.guestName ? `QR: ${o.guestName}` : 'QR', lines, discountIds: [], customerId: o.customerId ?? null,
           diningOption: dine.id, displayTotal: o.total, version: 1, createdAt: now(), updatedAt: now(), updatedBy: actor.name, employeeId: actor.id, employeeName: actor.name });
         return tid;
       } catch (e) { if (!isDup(e)) throw e; }

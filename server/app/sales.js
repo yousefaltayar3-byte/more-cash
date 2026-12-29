@@ -48,6 +48,12 @@ export function createSales(ctx) {
       });
     };
 
+    // «ادفع الكل سوه»: فاتورة وحدة لأكثر من حساب على الطاولة؛ كل سطر يعرف صاحبه (cid) فتنحسب له أختامه ونقاطه
+    const group = Array.isArray(input.tickets) && input.tickets.length > 1
+      ? new Map((await C('tickets').find({ _id: { $in: input.tickets.map((x) => checkId(x?.id, 'tickets')) } }).toArray()).map((x) => [x._id, x])) : null;
+    const owners = new Map(group ? (await C('customers').find({ _id: { $in: [...group.values()].map((x) => x.customerId).filter(Boolean) } }).toArray()).map((c) => [c._id, c]) : []);
+    const ownerOf = (l) => { const cid = l.ticketId && group?.get(l.ticketId)?.customerId; return cid && cid !== input.customerId && owners.has(cid) ? cid : null; };
+
     const lines = input.lines.map((l, i) => {
       const no = String(i + 1);
       const v = variants.get(l.variantId);
@@ -73,7 +79,7 @@ export function createSales(ctx) {
         note: str(l.note, { field: 'note', max: 120, optional: true }),
         // ما وصل المطبخ مسبقاً (طلب طاولة QR مقبول): لا يظهر مرة ثانية في شاشة التحضير
         sentQty: Math.min(qty, int(l.sentQty ?? 0, { field: `lines.${no}.sentQty`, min: 0, max: 999 })),
-        discounts: pickDiscounts(l.discountIds ?? []),
+        discounts: pickDiscounts(l.discountIds ?? []), cid: ownerOf(l),
       };
     });
     const ticketDiscounts = pickDiscounts(input.discountIds ?? []);
@@ -82,7 +88,7 @@ export function createSales(ctx) {
     if (input.customerId) {
       customer = await C('customers').findOne({ _id: checkId(input.customerId, 'customerId') });
       if (!customer) throw bad('UNKNOWN_CUSTOMER');
-    } else if (input.ticketId) {
+    } else if (input.ticketId && !group) {
       // تذكرة لعميل (طلب طاولة من تلفون الزبون): البيع له ولو لم يصل اسمه لشاشة الكاشير بعد، فتنضاف نقاطه
       const tk = await C('tickets').findOne({ _id: checkId(input.ticketId, 'ticketId') }, { projection: { customerId: 1 } });
       if (tk?.customerId) customer = await C('customers').findOne({ _id: tk.customerId });
@@ -112,7 +118,7 @@ export function createSales(ctx) {
       if (stampFree < 0) throw bad('STAMP_NO_ITEM');
       lines[stampFree].discounts.push(stampDiscount(lines[stampFree].unitPrice, stampCfg));
     }
-    const stamps = stampCfg.enabled && customer ? { need: stampCfg.need, redeemed: stampFree >= 0 ? stampCfg.need : 0, freeIndex: stampFree, earned: stampsEarned(lines, stampCfg, stampFree >= 0) } : null;
+    const stamps = stampCfg.enabled && customer ? { need: stampCfg.need, redeemed: stampFree >= 0 ? stampCfg.need : 0, freeIndex: stampFree, earned: stampsEarned(lines.filter((l) => !l.cid), stampCfg, stampFree >= 0 && !lines[stampFree].cid) } : null;
     const pointsRedeemed = int(input.pointsRedeemed ?? 0, { field: 'pointsRedeemed' });
     if (pointsRedeemed > 0) {
       if (!settings.loyalty?.enabled || !customer) throw bad('POINTS_NOT_AVAILABLE');
@@ -128,7 +134,7 @@ export function createSales(ctx) {
     }
     const dining = settings.diningOptions.find((d) => d.id === (input.diningOption ?? settings.diningOptions[0].id));
     if (!dining) throw bad('UNKNOWN_DINING_OPTION');
-    return { lines, ticketDiscounts, customer, pointsRedeemed, totals, dining, usedDiscounts, coupon, stamps, stampCfg };
+    return { lines, ticketDiscounts, customer, pointsRedeemed, totals, dining, usedDiscounts, coupon, stamps, stampCfg, owners, stampFree };
   }
 
   async function lineCost(line) {
@@ -156,6 +162,15 @@ export function createSales(ctx) {
     if (input.offlineAt) {
       const at = new Date(input.offlineAt);
       if (!Number.isNaN(at.getTime()) && at <= now() && now() - at <= 72 * 3600_000) offlineAt = at;
+    }
+    // حسابات الطاولة لازم تكون مثل ما شافها الكاشير: طلب جديد انضاف بعد ما فتحها، أو جهاز ثاني دفعها = يعيد فتحها (لا يضيع مشروب ولا يندفع مرتين)
+    if (input.tickets !== undefined) {
+      if (!Array.isArray(input.tickets) || !input.tickets.length || input.tickets.length > 60) throw bad('INVALID_LIST', 'tickets');
+      const seen = input.tickets.map((x) => ({ id: checkId(x?.id, 'tickets'), version: int(x?.version, { field: 'tickets.version', min: 1 }) }));
+      if (!offlineAt) {
+        const cur = new Map((await C('tickets').find({ _id: { $in: seen.map((x) => x.id) } }).project({ version: 1 }).toArray()).map((x) => [x._id, x.version]));
+        if (seen.some((x) => cur.get(x.id) !== x.version)) throw conflict('TICKET_CHANGED');
+      }
     }
     const shift = (offlineAt && await ctx.shifts.shiftAt(offlineAt)) || await ctx.shifts.requireOpen();
     const t = await buildTicket(actor, input, settings);
@@ -215,12 +230,20 @@ export function createSales(ctx) {
         discounts: l.discounts.map((d) => d.name), note: l.note,
         gross: calc.gross, discount: calc.discount, net: calc.net, tax: calc.tax, total: calc.total,
         cost: await lineCost(l), refundedQty: 0, ...(l.sentQty ? { sentQty: l.sentQty } : {}),
-        ...(t.stamps && stampEligible(t.stampCfg, l.categoryId) ? { stamp: true } : {}),
+        ...((l.cid ? t.stampCfg.enabled : t.stamps) && stampEligible(t.stampCfg, l.categoryId) ? { stamp: true } : {}),
+        ...(l.cid ? { cid: l.cid } : {}),
       });
     }
 
     // النقاط حسب مستوى الزبون قبل هذه الفاتورة (المستوى يرتفع بإجمالي صرفه)
-    const earned = t.customer ? earnPoints(t.totals.net, loyaltyOf(settings), t.customer.totalSpent ?? 0) : 0;
+    // فاتورة لأكثر من شخص: كل واحد ياخذ نقاط وأختام أسطره هو (shares)، وصاحب الفاتورة ياخذ الباقي
+    const sumOf = (cid, k) => lines.reduce((a, l) => a + ((l.cid ?? null) === cid ? l[k] : 0), 0);
+    const shares = [...new Set(lines.map((l) => l.cid).filter(Boolean))].map((cid) => {
+      const c = t.owners.get(cid);
+      return { customerId: cid, name: c.name, net: sumOf(cid, 'net'), total: sumOf(cid, 'total'), pointsEarned: earnPoints(sumOf(cid, 'net'), loyaltyOf(settings), c.totalSpent ?? 0),
+        stampsEarned: t.stampCfg.enabled ? stampsEarned(t.lines.filter((l) => l.cid === cid), t.stampCfg, t.stampFree >= 0 && t.lines[t.stampFree].cid === cid) : 0 };
+    });
+    const earned = t.customer ? earnPoints(shares.length ? sumOf(null, 'net') : t.totals.net, loyaltyOf(settings), t.customer.totalSpent ?? 0) : 0;
     // بيع سُجّل على الجهاز بلا إنترنت: يُحفظ بوقته الفعلي (ضمن الوردية وآخر 72 ساعة) لا بوقت وصوله
     let createdAt = now();
     let offline = false;
@@ -237,6 +260,7 @@ export function createSales(ctx) {
       discounts: t.totals.appliedDiscounts.map((d) => ({ name: d.name, type: d.type, value: d.value, amount: d.amount })),
       pointsRedeemed: t.pointsRedeemed, pointsEarned: earned,
       ...(t.stamps ? { stamps: t.stamps } : {}),
+      ...(shares.length ? { shares } : {}),
       ...(t.coupon ? { coupon: { id: t.coupon._id, code: t.coupon.code } } : {}),
       // تفضيلات الزبون وحساسيته تظهر على تذكرة التحضير
       ...(t.customer?.prefs || t.customer?.allergy ? { customerPrefs: [t.customer.allergy ? `حساسية: ${t.customer.allergy}` : null, t.customer.prefs].filter(Boolean).join(' · ') } : {}),
@@ -256,7 +280,7 @@ export function createSales(ctx) {
       for (const u of undo.reverse()) await u();
       throw e;
     }
-    await applySaleEffects(receipt, input.ticketId);
+    await applySaleEffects(receipt, input.tickets?.map((x) => x.id) ?? (input.ticketId ? [input.ticketId] : []));
     // الوردية أُغلقت قبل وصول هذا البيع (بلا إنترنت، أو في نفس لحظة الإغلاق): يُحدَّث ملخصها وفرقها
     await ctx.shifts.refreshClosed(shift._id);
     for (const d of t.usedDiscounts.filter((x) => x.restricted)) await audit({ ...ctx, actor }, 'discount.restricted', { receipt: receipt.number, discount: d.name });
@@ -312,7 +336,7 @@ export function createSales(ctx) {
     }
   }
 
-  async function applySaleEffects(receipt, ticketId = null) {
+  async function applySaleEffects(receipt, ticketIds = []) {
     const variantIds = [...new Set(receipt.lines.map((l) => l.variantId))];
     const variants = new Map((await C('variants').find({ _id: { $in: variantIds } }).toArray()).map((v) => [v._id, v]));
     for (const [i, line] of receipt.lines.entries()) {
@@ -333,13 +357,24 @@ export function createSales(ctx) {
       }
       if (fresh) {
         await C('customers').updateOne({ _id: receipt.customerId }, {
-          $inc: { points: receipt.pointsEarned, visits: 1, totalSpent: receipt.totals.total, ...(receipt.stamps?.earned ? { stamps: receipt.stamps.earned } : {}) }, $set: { lastVisitAt: receipt.createdAt },
+          $inc: { points: receipt.pointsEarned, visits: 1, totalSpent: receipt.totals.total - (receipt.shares ?? []).reduce((a, x) => a + x.total, 0), ...(receipt.stamps?.earned ? { stamps: receipt.stamps.earned } : {}) }, $set: { lastVisitAt: receipt.createdAt },
         });
         if (receipt.stamps?.earned) await C('stamp_moves').insertOne({ _id: newId(), key: `stamp:${receipt._id}`, customerId: receipt.customerId, delta: receipt.stamps.earned, at: now() }).catch((e) => { if (!isDup(e)) throw e; });
         await birthdayGift(receipt);
       }
     }
-    if (ticketId) await C('tickets').deleteOne({ _id: ticketId });
+    for (const x of receipt.shares ?? []) {
+      try {
+        await C('point_moves').insertOne({ _id: newId(), key: `sale:${receipt._id}:${x.customerId}`, customerId: x.customerId, delta: x.pointsEarned, at: now() });
+      } catch (e) {
+        if (!isDup(e)) throw e;
+        continue;
+      }
+      await C('customers').updateOne({ _id: x.customerId }, { $inc: { points: x.pointsEarned, visits: 1, totalSpent: x.total, stamps: x.stampsEarned }, $set: { lastVisitAt: receipt.createdAt } });
+      if (x.stampsEarned) await C('stamp_moves').insertOne({ _id: newId(), key: `stamp:${receipt._id}:${x.customerId}`, customerId: x.customerId, delta: x.stampsEarned, at: now() }).catch((e) => { if (!isDup(e)) throw e; });
+      await birthdayGift({ ...receipt, customerId: x.customerId });
+    }
+    for (const id of ticketIds) await C('tickets').deleteOne({ _id: id });
     await C('receipts').updateOne({ _id: receipt._id }, { $set: { effectsPending: false } });
   }
 
@@ -492,21 +527,31 @@ export function createSales(ctx) {
       const netRefunded = lines.reduce((a, l) => a + l.net, 0);
       // النقاط المعكوسة تراكمياً: (المكتسب × صافي كل ما استُرجع حتى الآن ÷ صافي البيع) − ما عُكس سابقاً.
       // فلا يتراكم التقريب، والاسترجاع الكامل يعكس المكتسب بالضبط لا أكثر.
-      const netBefore = previous.reduce((a, r) => a + r.totals.net, 0);
+      // فاتورة لأكثر من شخص: كل واحد تنعكس منه نقاط وأختام أسطره هو بس (own = أسطر صاحب الفاتورة)
+      const netBack = (cid) => [...previous.flatMap((r) => r.lines), ...lines].reduce((a, l) => a + ((sale.lines[l.index].cid ?? null) === cid ? l.net : 0), 0);
+      const ownNet = sale.shares ? sale.totals.net - sale.shares.reduce((a, x) => a + x.net, 0) : sale.totals.net;
       const reversedBefore = previous.reduce((a, r) => a + (r.pointsReversed ?? 0), 0);
-      const pointsTarget = sale.pointsEarned && sale.totals.net
-        ? Number((BigInt(sale.pointsEarned) * BigInt(netBefore + netRefunded) * 2n + BigInt(sale.totals.net)) / (2n * BigInt(sale.totals.net))) : 0;
+      const portion = (points, back, net) => (points && net ? Math.min(points, Number((BigInt(points) * BigInt(back) * 2n + BigInt(net)) / (2n * BigInt(net)))) : 0);
+      const pointsTarget = portion(sale.pointsEarned, netBack(null), ownNet);
       const pointsReversed = Math.max(0, Math.min(sale.pointsEarned ?? 0, pointsTarget) - reversedBefore);
       // الأختام: تُعكس بعدد الوحدات المؤهلة المسترجعة (تراكمياً، لا أكثر من المكتسب)، والاسترجاع الكامل يعيد أختام الكوب المجاني
       let stampsReversed = 0;
       let stampsRestored = 0;
       if (sale.stamps) {
-        const eligibleBack = sale.lines.reduce((a, l, i) => a + (l.stamp ? alreadyQty(i) + (req.get(i) ?? 0) : 0), 0);
+        const eligibleBack = sale.lines.reduce((a, l, i) => a + (l.stamp && !l.cid ? alreadyQty(i) + (req.get(i) ?? 0) : 0), 0);
         const before = previous.reduce((a, r) => a + (r.stampsReversed ?? 0), 0);
         stampsReversed = Math.max(0, Math.min(sale.stamps.earned, eligibleBack) - before);
         const full = sale.lines.every((l, i) => alreadyQty(i) + (req.get(i) ?? 0) >= l.qty);
         if (full && sale.stamps.redeemed && !previous.some((r) => r.stampsRestored)) stampsRestored = sale.stamps.redeemed;
       }
+      const shares = (sale.shares ?? []).map((x) => {
+        const old = previous.flatMap((r) => r.shares ?? []).filter((p) => p.customerId === x.customerId);
+        const done = (k) => old.reduce((a, p) => a + p[k], 0);
+        const back = sale.lines.reduce((a, l, i) => a + (l.stamp && l.cid === x.customerId ? alreadyQty(i) + (req.get(i) ?? 0) : 0), 0);
+        return { customerId: x.customerId, name: x.name, total: lines.reduce((a, l) => a + (sale.lines[l.index].cid === x.customerId ? l.total : 0), 0),
+          pointsReversed: Math.max(0, portion(x.pointsEarned, netBack(x.customerId), x.net) - done('pointsReversed')),
+          stampsReversed: Math.max(0, Math.min(x.stampsEarned, back) - done('stampsReversed')) };
+      }).filter((x) => x.total || x.pointsReversed || x.stampsReversed);
 
       const doc = {
         _id: newId(), number: RECEIPT_BASE + (await nextSeq(db, 'receipt')), clientId, type: 'refund', refundOf: sale._id,
@@ -521,7 +566,7 @@ export function createSales(ctx) {
         },
         wasteCost: lines.reduce((a, l) => a + l.wasteCost, 0),
         payments: refundPayments,
-        pointsReversed, ...(stampsReversed || stampsRestored ? { stampsReversed, stampsRestored } : {}), explicitPayment: !!input.paymentTypeId, effectsPending: true, prep: { status: 'served' },
+        pointsReversed, ...(stampsReversed || stampsRestored ? { stampsReversed, stampsRestored } : {}), ...(shares.length ? { shares } : {}), explicitPayment: !!input.paymentTypeId, effectsPending: true, prep: { status: 'served' },
       };
       await C('receipts').insertOne(doc);
       await ctx.shifts.refreshClosed(shift._id);
@@ -579,8 +624,22 @@ export function createSales(ctx) {
       }
       // الأختام: يُعكس المتاح فقط (لا رصيد سالب)، ويُعاد ما استُبدل إن أُلغيت الفاتورة كلها؛ الدفتر يسجل الفرق الفعلي
       const stampDelta = c && fresh ? Math.max(-(c.stamps ?? 0), (doc.stampsRestored ?? 0) - (doc.stampsReversed ?? 0)) : 0;
-      if (fresh && c) await C('customers').updateOne({ _id: c._id }, { $inc: { points: -taken, totalSpent: -doc.totals.total, ...(stampDelta ? { stamps: stampDelta } : {}) } });
+      if (fresh && c) await C('customers').updateOne({ _id: c._id }, { $inc: { points: -taken, totalSpent: (doc.shares ?? []).reduce((a, x) => a + x.total, 0) - doc.totals.total, ...(stampDelta ? { stamps: stampDelta } : {}) } });
       if (stampDelta) await C('stamp_moves').insertOne({ _id: newId(), key: `stampback:${doc._id}`, customerId: doc.customerId, delta: stampDelta, at: now() }).catch((e) => { if (!isDup(e)) throw e; });
+    }
+    for (const x of doc.shares ?? []) {
+      const c = await C('customers').findOne({ _id: x.customerId });
+      if (!c) continue;
+      const taken = Math.min(x.pointsReversed, Math.max(0, c.points));
+      const stamps = Math.min(x.stampsReversed, Math.max(0, c.stamps ?? 0));
+      try {
+        await C('point_moves').insertOne({ _id: newId(), key: `refund:${doc._id}:${c._id}`, customerId: c._id, delta: -taken, at: now() });
+      } catch (e) {
+        if (!isDup(e)) throw e;
+        continue;
+      }
+      await C('customers').updateOne({ _id: c._id }, { $inc: { points: -taken, totalSpent: -x.total, stamps: -stamps } });
+      if (stamps) await C('stamp_moves').insertOne({ _id: newId(), key: `stampback:${doc._id}:${c._id}`, customerId: c._id, delta: -stamps, at: now() }).catch((e) => { if (!isDup(e)) throw e; });
     }
     await C('receipts').updateOne({ _id: doc._id }, { $set: { effectsPending: false } });
   }
@@ -717,11 +776,17 @@ export function createSales(ctx) {
     if (!t) throw notFound();
     const table = ((await getSettings(db)).floor?.tables ?? []).find((x) => x.id === input.tableId && x.kind === 'table');
     if (!table) throw bad('UNKNOWN_TABLE');
-    if (t.tableId === table.id) return out(t);
-    const taken = await C('tickets').findOne({ tableId: table.id });
+    // الطاولة تنتقل بكل حساباتها: تذكرتها وحسابات الأشخاص عليها
+    const from = t.tableId ?? t.forTableId ?? null;
+    if (from === table.id) return out(t);
+    const taken = await C('tickets').findOne({ $or: [{ tableId: table.id }, { forTableId: table.id }] });
     if (taken) throw conflict('TABLE_TAKEN', table.name);
     try {
-      await C('tickets').updateOne({ _id: t._id }, { $set: { tableId: table.id, name: table.name, updatedAt: now(), updatedBy: actor.name }, $inc: { version: 1 } });
+      const all = from ? await C('tickets').find({ $or: [{ tableId: from }, { forTableId: from }] }).toArray() : [t];
+      for (const x of all.sort((a, b) => (b.tableId ? 1 : 0) - (a.tableId ? 1 : 0))) {
+        const at = x.forTableId ? { forTableId: table.id, name: `${table.name} · ${x.guestName ?? x.name.split(' · ').slice(1).join(' · ')}`.slice(0, 40) } : { tableId: table.id, name: table.name };
+        await C('tickets').updateOne({ _id: x._id }, { $set: { ...at, updatedAt: now(), updatedBy: actor.name }, $inc: { version: 1 } });
+      }
     } catch (e) {
       if (isDup(e)) throw conflict('TABLE_TAKEN', table.name);
       throw e;
@@ -860,8 +925,18 @@ export function createSales(ctx) {
         ? { points: L.birthdayPoints, received: !!(await C('point_moves').findOne({ key: `bday:${c._id}:${today.slice(0, 4)}` })) } : null,
       offers: ctx.plan === 'basic' ? [] : offers,
       // بطاقة الأختام: كم ختم عنده من كم، وهل الكوب المجاني جاهز
-      stamps: SC.enabled ? { need: SC.need, have: c.stamps ?? 0, label: SC.label, free: (c.stamps ?? 0) >= SC.need } : null,
+      stamps: SC.enabled ? { need: SC.need, have: c.stamps ?? 0, label: SC.label, free: (c.stamps ?? 0) >= SC.need, ...(await stampsWaiting(c._id, SC)) } : null,
     };
+  }
+
+  /** أختام طلباته اللي بعد ما اندفعت: تبين على بطاقته بعد كل طلب مقبول، وتنختم فعلاً وقت الدفع */
+  async function stampsWaiting(customerId, cfg) {
+    const lines = (await C('tickets').find({ customerId }).limit(20).toArray()).flatMap((t) => t.lines);
+    if (!lines.length) return {};
+    const vs = new Map((await C('variants').find({ _id: { $in: [...new Set(lines.map((l) => l.variantId))] } }).toArray()).map((v) => [v._id, v.itemId]));
+    const cats = new Map((await C('items').find({ _id: { $in: [...new Set(vs.values())] } }).toArray()).map((i) => [i._id, i.categoryId]));
+    const waiting = stampsEarned(lines.map((l) => ({ qty: l.qty, categoryId: cats.get(vs.get(l.variantId)) })), cfg);
+    return waiting ? { waiting } : {};
   }
 
   /** عميل من طلب QR (بلا موظف): نقاط الترحيب كالعميل العادي، و guestKey يربط جهاز الزبون به في الزيارات القادمة */
@@ -887,7 +962,7 @@ export function createSales(ctx) {
     requirePerm(actor, 'customers.manage');
     const c = await C('customers').findOne({ _id: checkId(customerId) });
     if (!c) throw notFound();
-    const receipts = await C('receipts').find({ customerId: c._id }).sort({ createdAt: -1 }).limit(50).toArray();
+    const receipts = await C('receipts').find({ $or: [{ customerId: c._id }, { shares: { $elemMatch: { customerId: c._id } } }] }).sort({ createdAt: -1 }).limit(50).toArray();
     return { ...out(c), wallet: c.wallet ?? 0, usual: usualOrder(receipts), receipts: !can(actor?.role, 'receipts.view') ? null : receipts.slice(0, 20).map((r) => ({ id: r._id, number: r.number, type: r.type, createdAt: r.createdAt, total: r.totals.total })) };
   }
 
